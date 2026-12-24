@@ -154,7 +154,7 @@ export default function StandingsPage() {
             {(polls) => {
               const wanted =
                 cfbView === 'cfp'
-                  ? polls.find((p) => /cfp rankings/i.test(p.name)) ?? polls[0]
+                  ? polls.find((p) => /playoff committee|cfp rankings/i.test(p.name)) ?? polls[0]
                   : cfbView === 'ap'
                     ? polls.find((p) => /ap/i.test(p.name)) ?? polls[0]
                     : polls.find((p) => /coaches|afca/i.test(p.name)) ?? polls[polls.length - 1]

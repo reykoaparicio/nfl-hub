@@ -1,18 +1,52 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, type ComponentType } from 'react'
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import Layout from '../components/Layout'
 import { PageSkeleton, type SkeletonVariant } from '../components/QueryState'
 import ScoresPage from '../features/scores/ScoresPage'
 
-const GamePage = lazy(() => import('../features/game/GamePage'))
-const TeamPage = lazy(() => import('../features/team/TeamPage'))
-const PlayerPage = lazy(() => import('../features/player/PlayerPage'))
-const StandingsPage = lazy(() => import('../features/standings/StandingsPage'))
-const LeadersPage = lazy(() => import('../features/leaders/LeadersPage'))
-const BracketPage = lazy(() => import('../features/bracket/BracketPage'))
-const ComparePage = lazy(() => import('../features/compare/ComparePage'))
-const GamesPage = lazy(() => import('../features/games/GamesPage'))
-const ProfilePage = lazy(() => import('../features/auth/ProfilePage'))
+const RELOAD_KEY = 'nflhub:chunk-reload'
+
+/**
+ * Wraps React.lazy so if a background deploy replaced hashed JS chunks while the user's tab was open,
+ * the browser automatically reloads once to pick up the fresh index.html instead of sticking on a broken route.
+ */
+function lazyRetry<T extends ComponentType<unknown>>(loader: () => Promise<{ default: T }>) {
+  return lazy(async () => {
+    try {
+      const mod = await loader()
+      sessionStorage.removeItem(RELOAD_KEY)
+      return mod
+    } catch (err) {
+      if (!sessionStorage.getItem(RELOAD_KEY)) {
+        sessionStorage.setItem(RELOAD_KEY, '1')
+        window.location.reload()
+        return new Promise<{ default: T }>(() => {})
+      }
+      sessionStorage.removeItem(RELOAD_KEY)
+      throw err
+    }
+  })
+}
+
+// Vite fires this event when a preloaded CSS/JS chunk 404s after a new deployment.
+if (typeof window !== 'undefined') {
+  window.addEventListener('vite:preloadError', () => {
+    if (!sessionStorage.getItem(RELOAD_KEY)) {
+      sessionStorage.setItem(RELOAD_KEY, '1')
+      window.location.reload()
+    }
+  })
+}
+
+const GamePage = lazyRetry(() => import('../features/game/GamePage'))
+const TeamPage = lazyRetry(() => import('../features/team/TeamPage'))
+const PlayerPage = lazyRetry(() => import('../features/player/PlayerPage'))
+const StandingsPage = lazyRetry(() => import('../features/standings/StandingsPage'))
+const LeadersPage = lazyRetry(() => import('../features/leaders/LeadersPage'))
+const BracketPage = lazyRetry(() => import('../features/bracket/BracketPage'))
+const ComparePage = lazyRetry(() => import('../features/compare/ComparePage'))
+const GamesPage = lazyRetry(() => import('../features/games/GamesPage'))
+const ProfilePage = lazyRetry(() => import('../features/auth/ProfilePage'))
 
 function Lazy({ variant = 'detail', children }: { variant?: SkeletonVariant; children: React.ReactNode }) {
   return <Suspense fallback={<PageSkeleton variant={variant} />}>{children}</Suspense>

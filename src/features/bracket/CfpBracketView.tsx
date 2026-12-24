@@ -117,8 +117,8 @@ export default function CfpBracketView() {
               className="prof-outline-btn"
               onClick={() => {
                 const poll =
-                  rankingsQ.data.find((p) => /cfp seedings/i.test(p.name)) ??
-                  rankingsQ.data.find((p) => /cfp rankings/i.test(p.name)) ??
+                  rankingsQ.data.find((p) => /playoff seedings|cfp seedings/i.test(p.name)) ??
+                  rankingsQ.data.find((p) => /playoff committee|cfp rankings/i.test(p.name)) ??
                   rankingsQ.data[0]
                 const s = (n: number) => poll?.ranks[n - 1]
                 if (!s(12)) return
@@ -160,8 +160,8 @@ export default function CfpBracketView() {
       <QueryState query={rankingsQ} what="CFP seedings" variant="cards">
         {(polls) => {
           const poll =
-            polls.find((p) => /cfp seedings/i.test(p.name)) ??
-            polls.find((p) => /cfp rankings/i.test(p.name)) ??
+            polls.find((p) => /playoff seedings|cfp seedings/i.test(p.name)) ??
+            polls.find((p) => /playoff committee|cfp rankings/i.test(p.name)) ??
             polls[0]
           const top12 = (poll?.ranks ?? []).slice(0, 12).map((r, i) => ({ ...r, rank: i + 1 }))
           if (top12.length < 12) return <p className="msg">CFP 12-team seedings unavailable.</p>
