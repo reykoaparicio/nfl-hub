@@ -4,9 +4,33 @@
  * results in memory + sessionStorage for instant reuse.
  */
 
-const CACHE_KEY = 'nflhub:legend-photos:v3'
+const CACHE_KEY = 'nflhub:legend-photos:v4'
 const memCache = new Map<string, string | null>()
 let loadedStorage = false
+
+const normBaseName = (s: string) =>
+  s.toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g, '').replace(/[^a-z0-9]/g, '')
+
+/** Searches ESPN's unified football player index (both NFL & College Football) for an official headshot. */
+async function fetchEspnFootballPhoto(name: string): Promise<string | null> {
+  try {
+    const url =
+      `https://site.web.api.espn.com/apis/common/v3/search?query=${encodeURIComponent(name)}&limit=6&type=player&sport=football`
+    const res = await fetch(url)
+    if (!res.ok) return null
+    const j = (await res.json()) as {
+      items?: { displayName?: string; headshot?: { href?: string } }[]
+    }
+    const want = normBaseName(name)
+    const withPhoto = (j.items ?? []).filter((p) => Boolean(p.headshot?.href))
+    const hit =
+      withPhoto.find((p) => normBaseName(p.displayName ?? '') === want) ??
+      withPhoto.find((p) => normBaseName(p.displayName ?? '').startsWith(want))
+    return hit?.headshot?.href ?? null
+  } catch {
+    return null
+  }
+}
 
 /** Direct verified portrait URLs for legends whose Wikipedia article lacks a lead photo. */
 const DIRECT_PHOTOS: Record<string, string> = {
@@ -179,8 +203,31 @@ export async function fetchLegendPhotos(
 
   if (missing.length === 0) return result
 
-  // Batch up to 40 titles per MediaWiki API call
-  const allTitles = [...new Set(missing.flatMap((m) => m.candidates))]
+  // 1. Try ESPN's unified football headshot index (covers both NFL & CFB active/recent players like Jabbar Muhammad)
+  const afterEspn: typeof missing = []
+  if (missing.length <= 16) {
+    const espnHits = await Promise.all(
+      missing.map(async (m) => ({ m, url: await fetchEspnFootballPhoto(m.name) })),
+    )
+    for (const { m, url } of espnHits) {
+      if (url) {
+        memCache.set(m.name, url)
+        result.set(m.name, url)
+      } else {
+        afterEspn.push(m)
+      }
+    }
+  } else {
+    afterEspn.push(...missing)
+  }
+
+  if (afterEspn.length === 0) {
+    saveStorage()
+    return result
+  }
+
+  // 2. Batch up to 40 titles per MediaWiki API call for retired legends & players without ESPN headshots
+  const allTitles = [...new Set(afterEspn.flatMap((m) => m.candidates))]
   const chunks: string[][] = []
   for (let i = 0; i < allTitles.length; i += 40) {
     chunks.push(allTitles.slice(i, i + 40))
@@ -230,7 +277,7 @@ export async function fetchLegendPhotos(
 
   const stillMissing: { name: string }[] = []
 
-  for (const m of missing) {
+  for (const m of afterEspn) {
     let foundUrl: string | null = null
     // Prefer a candidate whose title/description explicitly confirms American football
     for (const cand of m.candidates) {

@@ -209,7 +209,7 @@ export default function CareerPathGame() {
     staleTime: 60_000,
   })
 
-  // Prefetch real portrait for target: try ESPN official headshot first, then Wikipedia + TheSportsDB fallback
+  // Prefetch real portrait for target via unified ESPN (NFL + CFB) -> Wikipedia -> TheSportsDB resolver
   useEffect(() => {
     if (!difficulty || !target) return
     const key = target.name
@@ -217,18 +217,6 @@ export default function CareerPathGame() {
     let cancelled = false
 
     const resolveTargetPhoto = async () => {
-      try {
-        const espnHits = await searchPlayers(target.name, league)
-        const exact =
-          espnHits.find((h) => normalizeName(h.name) === normalizeName(target.name) && h.headshot) ??
-          espnHits.find((h) => h.headshot)
-        if (!cancelled && exact?.headshot) {
-          setPhotos((cur) => ({ ...cur, [key]: exact.headshot! }))
-          return
-        }
-      } catch {
-        // fall through to Wikipedia / TheSportsDB
-      }
       const map = await fetchLegendPhotos([{ name: target.name, pos: target.pos }])
       const url = map.get(target.name)
       if (!cancelled && url) {
@@ -238,7 +226,7 @@ export default function CareerPathGame() {
 
     void resolveTargetPhoto()
     return () => { cancelled = true }
-  }, [difficulty, target, photos, league])
+  }, [difficulty, target, photos])
 
   const guessedNorms = useMemo(() => new Set(guesses.map((g) => g.norm)), [guesses])
 
