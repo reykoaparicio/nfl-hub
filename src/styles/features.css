@@ -1410,7 +1410,7 @@
 
 /* ---- Team Compare extras & TeamHeader actions ---- */
 .tcmp-picker { max-height: 260px; }
-.tcmp-logo { filter: drop-shadow(0 0 1px rgba(255, 255, 255, .75)) drop-shadow(0 6px 14px #0008); }
+.tcmp-logo { filter: drop-shadow(0 6px 14px #0008); }
 .th-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
 /* ---- My Squad spotlight card ---- */

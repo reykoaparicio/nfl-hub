@@ -2,28 +2,61 @@
 import type { Game, GameState, Leader, Side, Situation, Team } from './types.ts'
 
 /**
- * Converts a light-background ESPN team logo URL (`.../500/...`) to ESPN's official
- * dark-background variant (`.../500-dark/...`) so dark/black logos stay clearly visible.
+ * CFB schools whose default `500/` logo is pure black or near-black navy/maroon/green
+ * (measured <25% visible pixels / <54 luminance on `#0e1013`), so they need ESPN's official
+ * `500-dark/` variant while bright yellow/red/orange/blue logos stay in their authentic original colors.
  */
-export function toDarkLogoUrl(url?: string): string {
-  if (!url) return ''
-  return url.replace(
-    /\/i\/teamlogos\/(ncaa|nfl)\/500\/(?!scoreboard\/)/i,
-    '/i/teamlogos/$1/500-dark/',
-  )
+const DARK_CFB_LOGO_IDS = new Set([
+  '154',  // Wake Forest (pure black)
+  '2294', // Iowa (pure black -> bright gold Tigerhawk in 500-dark)
+  '213',  // Penn State (near-black navy)
+  '245',  // Texas A&M (near-black maroon)
+  '2440', // Nevada (near-black navy)
+  '25',   // Cal (near-black navy)
+  '242',  // Rice (dark navy)
+  '2306', // Kansas State (dark purple)
+  '328',  // Utah State (dark navy)
+  '277',  // West Virginia (dark navy -> bright gold WV in 500-dark)
+  '127',  // Michigan State (dark green -> crisp white Spartan in 500-dark)
+  '2628', // TCU (dark purple)
+  '2429', // Charlotte (dark green)
+  '239',  // Baylor (dark green -> bright gold BU in 500-dark)
+  '2132', // Cincinnati (black C-Paw)
+  '2579', // South Carolina (black block C)
+  '2117', // Central Michigan (dark maroon)
+  '2032', // Arkansas State (mostly black)
+  '204',  // Oregon State (black beaver)
+])
+
+function isDarkCfbLogoUrl(url: string): boolean {
+  const m = /\/i\/teamlogos\/ncaa\/500\/(\d+)\.png/i.exec(url)
+  return Boolean(m && DARK_CFB_LOGO_IDS.has(m[1]))
 }
 
-/** Picks the best dark-background logo from an ESPN team object (`logos[]` or `logo`). */
+/** Converts ONLY genuinely dark/black CFB logo URLs to ESPN's `500-dark/` variant. */
+export function toDarkLogoUrl(url?: string): string {
+  if (!url) return ''
+  if (isDarkCfbLogoUrl(url)) {
+    return url.replace(/\/i\/teamlogos\/ncaa\/500\//i, '/i/teamlogos/ncaa/500-dark/')
+  }
+  return url
+}
+
+/** Keeps authentic original team logos for bright teams, and uses ESPN's dark variant ONLY for black/near-black logos. */
 export function pickDarkLogo(t: any): string {
   if (!t) return ''
   const logos: any[] = Array.isArray(t.logos) ? t.logos : []
-  const darkFull =
-    logos.find((l) => Array.isArray(l?.rel) && l.rel.includes('dark') && !l.rel.includes('scoreboard')) ??
-    logos.find((l) => Array.isArray(l?.rel) && l.rel.includes('primary_logo_on_black_color')) ??
-    logos.find((l) => Array.isArray(l?.rel) && l.rel.includes('dark'))
-  if (darkFull?.href) return darkFull.href
-  const fallback: string = t.logo ?? logos[0]?.href ?? ''
-  return toDarkLogoUrl(fallback)
+  const defaultUrl: string = t.logo ?? logos[0]?.href ?? ''
+  const id = String(t.id ?? '')
+  const needsDark = (id && DARK_CFB_LOGO_IDS.has(id) && defaultUrl.includes('/ncaa/')) || isDarkCfbLogoUrl(defaultUrl)
+  if (needsDark) {
+    const darkFull =
+      logos.find((l) => Array.isArray(l?.rel) && l.rel.includes('dark') && !l.rel.includes('scoreboard')) ??
+      logos.find((l) => Array.isArray(l?.rel) && l.rel.includes('dark'))
+    if (darkFull?.href) return darkFull.href
+    return toDarkLogoUrl(defaultUrl)
+  }
+  return defaultUrl
 }
 
 export const mapTeam = (t: any): Team => ({
