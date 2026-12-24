@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useQueries } from '@tanstack/react-query'
-import { fetchNews, type Game, type InjuryItem, type NewsItem, type Standings, type TransactionItem } from '../../api'
+import { fetchNews, type Game, type InjuryItem, type NewsItem, type PollRanking, type Standings, type TransactionItem } from '../../api'
 import { timeAgo } from '../../lib/format'
 import { useLeague } from '../../lib/league'
 import Avatar from '../game/Avatar'
@@ -63,8 +63,8 @@ export function LatestFeed({ news, injuries, moves, games }: {
         sub: [i.teamName, i.detail].filter(Boolean).join(' · '), src: 'ESPN',
       })),
       ...moves.slice(0, 25).map((t, k) => ({
-        at: t.date, cat: 'move' as const, key: `m${k}`, href: '', to: '',
-        img: undefined as string | undefined, headshot: undefined as string | undefined, teamLogo: t.team.logo,
+        at: t.date, cat: 'move' as const, key: `m${k}`, href: t.url ?? '', to: '',
+        img: undefined as string | undefined, headshot: undefined as string | undefined, teamLogo: t.team.logo || undefined,
         playerId: '', teamId: t.team.id, name: t.team.abbr,
         title: t.text, sub: t.team.abbr, src: 'ESPN',
       })),
@@ -194,56 +194,73 @@ export function LatestFeed({ news, injuries, moves, games }: {
 
 const SEV_COLOR: Record<number, string> = { 0: '#ff6b6d', 1: '#ffcf7a', 2: '#e6e27a', 3: '#8b919b' }
 
-/** Injuries for the teams in the games currently on screen, worst first. */
+/** Injuries for the teams in the games currently on screen, worst first (or all FBS in CFB mode). */
 export function InjuryList({ items, games }: { items: InjuryItem[]; games: Game[] }) {
+  const { isCfb } = useLeague()
   const teamIds = new Set(games.flatMap((g) => [g.home.team.id, g.away.team.id]))
-  const rows = items
-    .filter((i) => teamIds.has(i.teamId))
+  const filtered = isCfb ? items : items.filter((i) => teamIds.has(i.teamId))
+  const rows = [...filtered]
     .sort((a, b) => (SEVERITY[a.status] ?? 3) - (SEVERITY[b.status] ?? 3) || b.date.localeCompare(a.date))
     .slice(0, 30)
-  if (!rows.length) return <p className="hint">No injury reports for the games shown.</p>
+  if (!rows.length) {
+    return (
+      <p className="hint">
+        {isCfb
+          ? 'No active NCAA injury reports published by ESPN right now.'
+          : 'No injury reports for the games shown.'}
+      </p>
+    )
+  }
   return (
-    <ul className="pulse-list">
-      {rows.map((i, k) => {
-        const sev = SEVERITY[i.status] ?? 3
-        const content = (
-          <>
-            <span className="inj-pic">
-              <Avatar name={i.name} jersey="" headshot={i.headshot} teamColor={SEV_COLOR[sev]} />
-              {i.teamLogo && <img className="inj-tlogo" src={i.teamLogo} alt={i.teamAbbr ?? ''} width={15} height={15} />}
-            </span>
-            <div className="inj-info">
-              <div className="inj-top">
-                <b>{i.name}</b>
-                <span className={`tag s-${sev}`}>{i.status}</span>
+    <>
+      <ul className="pulse-list">
+        {rows.map((i, k) => {
+          const sev = SEVERITY[i.status] ?? 3
+          const content = (
+            <>
+              <span className="inj-pic">
+                <Avatar name={i.name} jersey="" headshot={i.headshot} teamColor={SEV_COLOR[sev]} />
+                {i.teamLogo && <img className="inj-tlogo" src={i.teamLogo} alt={i.teamAbbr ?? ''} width={15} height={15} />}
+              </span>
+              <div className="inj-info">
+                <div className="inj-top">
+                  <b>{i.name}</b>
+                  <span className={`tag s-${sev}`}>{i.status}</span>
+                </div>
+                <small>{[i.position, i.teamAbbr || i.teamName, i.detail].filter(Boolean).join(' · ')}</small>
               </div>
-              <small>{[i.position, i.teamAbbr || i.teamName, i.detail].filter(Boolean).join(' · ')}</small>
-            </div>
-          </>
-        )
-        return (
-          <li key={k} className="inj">
-            {i.playerId
-              ? <Link to={`/player/${i.playerId}`} className="inj-link">{content}</Link>
-              : <div className="inj-link">{content}</div>}
-          </li>
-        )
-      })}
-    </ul>
+            </>
+          )
+          return (
+            <li key={k} className="inj">
+              {i.playerId
+                ? <Link to={`/player/${i.playerId}`} className="inj-link">{content}</Link>
+                : <div className="inj-link">{content}</div>}
+            </li>
+          )
+        })}
+      </ul>
+      {isCfb && (
+        <p className="hint" style={{ marginTop: 8, fontSize: '.74rem' }}>
+          NCAA schools do not publish mandatory weekly injury reports like the NFL; ESPN lists only formally reported absences.
+        </p>
+      )}
+    </>
   )
 }
 
 const MOVE_POS = new Set([
   're-signed', 'signed', 'activated', 'promoted', 'elevated', 'claimed',
   'acquired', 'extended', 'restructured', 'cleared', 'reinstated',
-  'hired', 'named', 'exercised', 'tendered', 'designated to return',
-  'agreed to terms', 'returned', 'returning', 'return',
+  'hired', 'hiring', 'named', 'exercised', 'tendered', 'designated to return',
+  'agreed to terms', 'returned', 'returning', 'return', 'returns',
+  'new deal', 'commits', 'committed', 'extension', 'signs',
 ])
 
 const IR_PHRASES = new Set(['injured reserve', 'reserve/injured'])
 
 const MOVE_RE =
-  /\b(re-signed|signed|activated|promoted|elevated|claimed|acquired|extended|restructured|cleared|reinstated|hired|named|exercised|tendered|designated to return|agreed to terms|returning|returned|return|waived\/injured|waived|released|cut|suspended|terminated|fired|retired|declined|reverted|demoted|opted out|injured reserve|reserve\/injured)\b/gi
+  /\b(re-signed|signed|signs|activated|promoted|elevated|claimed|acquired|extended|extension|new deal|restructured|cleared|reinstated|hiring|hired|named|exercised|tendered|designated to return|agreed to terms|returning|returned|returns|return|commits|committed|decommitted|transfer portal|transfer|nfl draft|waived\/injured|waived|released|cut|suspended|terminated|fired|firing|retired|declined|reverted|demoted|opted out|opts out|opt out|injured reserve|reserve\/injured)\b/gi
 
 function MoveText({ text }: { text: string }) {
   const parts = text.split(MOVE_RE)
@@ -265,16 +282,72 @@ function MoveText({ text }: { text: string }) {
 }
 
 export function MovesList({ items }: { items: TransactionItem[] }) {
+  const { isCfb } = useLeague()
+  if (!items.length) {
+    return (
+      <p className="hint">
+        {isCfb ? 'No recent transfer portal or coaching moves right now.' : 'No recent transactions.'}
+      </p>
+    )
+  }
   return (
     <ul className="pulse-list">
-      {newestFirst(items, (t) => t.date).slice(0, 20).map((t, k) => (
-        <li key={k} className="move">
-          <Dot cat="move" />
-          <img src={t.team.logo} alt={t.team.abbr} width={22} height={22} />
-          <div><MoveText text={t.text} /><small>{timeAgo(t.date)} ago</small></div>
-        </li>
-      ))}
+      {newestFirst(items, (t) => t.date).slice(0, 20).map((t, k) => {
+        const inner = (
+          <>
+            <Dot cat="move" />
+            {t.team.logo ? (
+              <img src={t.team.logo} alt={t.team.abbr} width={22} height={22} />
+            ) : (
+              <span className="mv-badge" aria-hidden="true">CFB</span>
+            )}
+            <div>
+              <MoveText text={t.text} />
+              <small>
+                {timeAgo(t.date)} ago{t.team.abbr ? ` · ${t.team.abbr}` : ''}
+              </small>
+            </div>
+          </>
+        )
+        return (
+          <li key={k} className="move">
+            {t.url ? (
+              <a href={t.url} target="_blank" rel="noreferrer" className="move-link">{inner}</a>
+            ) : (
+              inner
+            )}
+          </li>
+        )
+      })}
     </ul>
+  )
+}
+
+export function CfbTop25Mini({ polls }: { polls: PollRanking[] }) {
+  const poll =
+    polls.find((p) => /playoff rankings/i.test(p.name)) ??
+    polls.find((p) => /ap top 25/i.test(p.name)) ??
+    polls[0]
+  if (!poll || poll.ranks.length === 0) return <p className="hint">Rankings unavailable.</p>
+  return (
+    <div className="cfb-mini-poll">
+      <div className="cfb-mini-head">
+        <span>{poll.shortName || poll.name}</span>
+        <Link to="/standings" className="linklike">Full polls →</Link>
+      </div>
+      <ul className="pulse-list">
+        {poll.ranks.map((r) => (
+          <li key={r.team.id} className={`cfb-mini-row ${r.rank === 12 ? 'cutline' : ''}`}>
+            <Link to={`/team/${r.team.id}`} className="cfb-mini-link">
+              <span className={`cfb-mini-rk num ${r.rank <= 12 ? 'in' : ''}`}>{r.rank}</span>
+              {r.team.logo && <img src={r.team.logo} alt="" width={20} height={20} />}
+              <b>{r.team.name}</b>
+              <small className="num">{r.record}</small>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 

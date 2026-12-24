@@ -2220,3 +2220,33 @@
 @media (max-width: 900px) {
   .cfp-rounds { grid-template-columns: 1fr; }
 }
+
+/* ---- CFB Pulse Portal Moves & Mini Top 25 ---- */
+.move-link {
+  display: flex; align-items: flex-start; gap: 8px; width: 100%;
+  transition: color .15s;
+}
+.move-link:hover { color: var(--accent); }
+.mv-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; border-radius: 6px; flex: none;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent); font-size: .58rem; font-weight: 900; letter-spacing: .04em;
+}
+.cfb-mini-head {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: .74rem; color: var(--mute); font-weight: 700;
+  text-transform: uppercase; letter-spacing: .06em;
+  padding: 2px 2px 8px;
+}
+.cfb-mini-row { padding: 0 !important; border-bottom: 1px solid #ffffff08; }
+.cfb-mini-row.cutline { border-bottom: 1px dashed var(--accent); }
+.cfb-mini-link {
+  display: flex; align-items: center; gap: 8px; padding: 6px 4px;
+  font-size: .82rem; border-radius: 6px; transition: background .12s;
+}
+.cfb-mini-link:hover { background: #ffffff08; }
+.cfb-mini-link b { flex: 1; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cfb-mini-link small { color: var(--mute); font-size: .75rem; }
+.cfb-mini-rk { width: 20px; text-align: right; font-weight: 800; color: var(--mute); font-size: .76rem; }
+.cfb-mini-rk.in { color: var(--accent); }

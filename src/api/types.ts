@@ -372,6 +372,7 @@ export interface TransactionItem {
   date: string
   text: string
   team: { id: string; abbr: string; logo: string }
+  url?: string
 }
 
 export interface PlayerHit {

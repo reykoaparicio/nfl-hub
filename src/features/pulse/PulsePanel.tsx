@@ -2,12 +2,14 @@ import { useState } from 'react'
 import type { Game } from '../../api'
 import QueryState from '../../components/QueryState'
 import Tabs from '../../components/Tabs'
-import { useStandingsQuery } from '../../hooks/useTeamDirectory'
-import { ClinchBoard, InjuryList, Dot, LatestFeed, MovesList, NewsList } from './Panels'
+import { useCfbRankingsQuery, useStandingsQuery } from '../../hooks/useTeamDirectory'
+import { useLeague } from '../../lib/league'
+import { CfbTop25Mini, ClinchBoard, Dot, InjuryList, LatestFeed, MovesList, NewsList } from './Panels'
 import { useInjuries, useNews, useTransactions } from './usePulse'
 
 type Tab = 'latest' | 'news' | 'injuries' | 'moves' | 'clinch'
-const TABS: { id: Tab; label: string }[] = [
+
+const NFL_TABS: { id: Tab; label: string }[] = [
   { id: 'latest', label: 'Latest' },
   { id: 'news', label: 'News' },
   { id: 'injuries', label: 'Injuries' },
@@ -15,21 +17,33 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'clinch', label: 'Clinch' },
 ]
 
+const CFB_TABS: { id: Tab; label: string }[] = [
+  { id: 'latest', label: 'Latest' },
+  { id: 'news', label: 'News' },
+  { id: 'moves', label: 'Portal' },
+  { id: 'injuries', label: 'Injuries' },
+  { id: 'clinch', label: 'Top 25' },
+]
+
 export default function PulsePanel({ visibleGames }: { visibleGames: Game[] }) {
+  const { isCfb } = useLeague()
   const [tab, setTab] = useState<Tab>('latest')
   const news = useNews()
   const injuries = useInjuries()
   const moves = useTransactions()
   const standings = useStandingsQuery()
+  const cfbRankings = useCfbRankingsQuery()
 
   return (
-    <aside className="rail right" aria-label="League pulse">
-      <h3 className="rail-h">League pulse</h3>
-      <Tabs tabs={TABS} value={tab} onChange={setTab} />
+    <aside className="rail right" aria-label={isCfb ? 'CFB pulse' : 'League pulse'}>
+      <h3 className="rail-h">{isCfb ? 'CFB pulse' : 'League pulse'}</h3>
+      <Tabs tabs={isCfb ? CFB_TABS : NFL_TABS} value={tab} onChange={setTab} />
       {tab === 'latest' && (
         <>
           <p className="legend">
-            <span><Dot cat="news" /> News</span><span><Dot cat="injury" /> Injury</span><span><Dot cat="move" /> Move</span>
+            <span><Dot cat="news" /> News</span>
+            <span><Dot cat="injury" /> Injury</span>
+            <span><Dot cat="move" /> {isCfb ? 'Portal / Move' : 'Move'}</span>
           </p>
           {news.data && injuries.data && moves.data
             ? <LatestFeed news={news.data} injuries={injuries.data} moves={moves.data} games={visibleGames} />
@@ -42,8 +56,16 @@ export default function PulsePanel({ visibleGames }: { visibleGames: Game[] }) {
           {(d) => <InjuryList items={d} games={visibleGames} />}
         </QueryState>
       )}
-      {tab === 'moves' && <QueryState query={moves} what="transactions">{(d) => <MovesList items={d} />}</QueryState>}
-      {tab === 'clinch' && <QueryState query={standings} what="standings">{(d) => <ClinchBoard standings={d} />}</QueryState>}
+      {tab === 'moves' && (
+        <QueryState query={moves} what={isCfb ? 'portal moves' : 'transactions'}>
+          {(d) => <MovesList items={d} />}
+        </QueryState>
+      )}
+      {tab === 'clinch' && (
+        isCfb
+          ? <QueryState query={cfbRankings} what="CFP Top 25">{(d) => <CfbTop25Mini polls={d} />}</QueryState>
+          : <QueryState query={standings} what="standings">{(d) => <ClinchBoard standings={d} />}</QueryState>
+      )}
     </aside>
   )
 }
