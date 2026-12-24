@@ -1,9 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { get } from './client.ts'
+import { getActiveLeague, type LeagueId } from '../lib/league.ts'
+import { get, leadersBase } from './client.ts'
 import type { LeaderCategory, LeaderEntry } from './types.ts'
-
-const BASE_URL = 'https://site.web.api.espn.com/apis/site/v3/sports/football/nfl/leaders'
-const TOP25_URL = `${BASE_URL}?region=us&lang=en&contentorigin=espn&limit=25`
 
 const WANT: Record<string, { title: string; group: LeaderCategory['group'] }> = {
   passingYards: { title: 'Passing Yards', group: 'passing' },
@@ -21,12 +19,14 @@ const WANT: Record<string, { title: string; group: LeaderCategory['group'] }> = 
 
 const ORDER = Object.keys(WANT)
 
-export async function fetchLeaders(): Promise<LeaderCategory[]> {
+export async function fetchLeaders(league: LeagueId = getActiveLeague()): Promise<LeaderCategory[]> {
+  const base = leadersBase(league)
+  const top25 = `${base}?region=us&lang=en&contentorigin=espn&limit=25`
   let j: any
   try {
-    j = await get(TOP25_URL)
+    j = await get(top25)
   } catch {
-    j = await get(BASE_URL)
+    j = await get(base)
   }
   const raw: any[] = j.leaders?.categories ?? []
   const byName = new Map<string, LeaderCategory>()

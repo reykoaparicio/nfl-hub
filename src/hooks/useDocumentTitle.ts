@@ -1,9 +1,13 @@
 import { useEffect } from 'react'
-
-const BASE = 'NFLHub'
+import { useLeague } from '../lib/league'
 
 export function useDocumentTitle(title?: string | null) {
+  const { isCfb } = useLeague()
   useEffect(() => {
-    document.title = title ? `${title} · ${BASE}` : `${BASE} — Live NFL Scores, Standings & Stats`
-  }, [title])
+    const base = isCfb ? 'CFBHub' : 'NFLHub'
+    const fallback = isCfb
+      ? 'CFBHub — Live College Football Scores, Top 25 & Stats'
+      : 'NFLHub — Live NFL Scores, Standings & Stats'
+    document.title = title ? `${title} · ${base}` : fallback
+  }, [title, isCfb])
 }

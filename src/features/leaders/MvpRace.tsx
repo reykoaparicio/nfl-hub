@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import type { LeaderCategory, LeaderEntry } from '../../api'
 import type { TeamInfo } from '../../hooks/useTeamDirectory'
 import { readableColor } from '../../lib/color'
+import { useLeague } from '../../lib/league'
 import Avatar from '../game/Avatar'
 
 interface Candidate {
@@ -111,8 +112,10 @@ export default function MvpRace({
   dir: Map<string, TeamInfo>
   onCompare: (idA: string, idB: string, title?: string) => void
 }) {
+  const { isCfb } = useLeague()
   const race = useMemo(() => computeMvpRace(categories, dir), [categories, dir])
   if (race.length === 0) return null
+  const awardName = isCfb ? 'Heisman Race' : 'MVP Race'
 
   const leader = race[0]
   const runnerUp = race[1]
@@ -132,8 +135,10 @@ export default function MvpRace({
         <div className="mvp-title-row">
           <TrophyBadge color={leadColor} />
           <div>
-            <span className="verdict-eyebrow" style={{ color: leadColor }}>Live Award Tracker</span>
-            <h2>MVP Race</h2>
+            <span className="verdict-eyebrow" style={{ color: leadColor }}>
+              {isCfb ? 'Live Heisman Tracker' : 'Live Award Tracker'}
+            </span>
+            <h2>{awardName}</h2>
           </div>
         </div>
         <div className="mvp-head-actions">
@@ -141,7 +146,7 @@ export default function MvpRace({
             <button
               type="button"
               className="prof-outline-btn"
-              onClick={() => onCompare(leader.player.id, runnerUp.player.id, 'MVP Race · #1 vs #2')}
+              onClick={() => onCompare(leader.player.id, runnerUp.player.id, `${awardName} · #1 vs #2`)}
             >
               ⇄ Compare #1 vs #2
             </button>
@@ -163,7 +168,7 @@ export default function MvpRace({
           )}
           <div className="mvp-fr-top">
             <span className="mvp-fr-pill" style={{ background: leadColor, color: '#07140e' }}>
-              #1 FRONTRUNNER
+              {isCfb ? '#1 HEISMAN FRONTRUNNER' : '#1 FRONTRUNNER'}
             </span>
             {leadRow && (
               <span className="mvp-rec-pill">
@@ -247,7 +252,7 @@ export default function MvpRace({
                   type="button"
                   className="mvp-vs-btn"
                   title={`Open inline comparison: ${leader.player.name} vs ${c.player.name}`}
-                  onClick={() => onCompare(leader.player.id, c.player.id, `MVP Race · #1 vs #${i + 2}`)}
+                  onClick={() => onCompare(leader.player.id, c.player.id, `${awardName} · #1 vs #${i + 2}`)}
                 >
                   VS #1
                 </button>
@@ -258,7 +263,9 @@ export default function MvpRace({
       </div>
 
       <p className="mvp-footnote">
-        Ranked live from offensive stat production across NFL leaderboards weighted by team win percentage and playoff seed.
+        {isCfb
+          ? 'Ranked live from FBS offensive production weighted by team win percentage and conference standing.'
+          : 'Ranked live from offensive stat production across NFL leaderboards weighted by team win percentage and playoff seed.'}
       </p>
     </section>
   )

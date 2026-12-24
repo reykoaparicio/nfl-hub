@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { SITE, get } from './client.ts'
+import { getActiveLeague, type LeagueId } from '../lib/league.ts'
+import { get, siteBase } from './client.ts'
 import type { InjuryItem } from './types.ts'
 
 function extractPlayerId(athlete: any): string | undefined {
@@ -9,12 +10,12 @@ function extractPlayerId(athlete: any): string | undefined {
   return m?.[1]
 }
 
-export async function fetchInjuries(): Promise<InjuryItem[]> {
-  const j = await get(`${SITE}/injuries`)
+export async function fetchInjuries(league: LeagueId = getActiveLeague()): Promise<InjuryItem[]> {
+  const j = await get(`${siteBase(league)}/injuries`)
   return (j.injuries ?? []).flatMap((t: any) =>
     (t.injuries ?? []).map((i: any) => ({
-      teamId: t.id,
-      teamName: t.displayName,
+      teamId: String(t.id ?? ''),
+      teamName: t.displayName ?? '',
       teamAbbr: i.athlete?.team?.abbreviation,
       teamLogo: i.athlete?.team?.logos?.[0]?.href,
       playerId: extractPlayerId(i.athlete),

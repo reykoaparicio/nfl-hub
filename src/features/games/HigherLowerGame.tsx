@@ -4,6 +4,7 @@ import { fetchLeaders, type LeaderCategory, type LeaderEntry } from '../../api'
 import Tabs from '../../components/Tabs'
 import { readableColor } from '../../lib/color'
 import { unlockAchievement } from '../../lib/achievements'
+import { useLeague } from '../../lib/league'
 import { useAuth } from '../auth/authContext'
 import Avatar from '../game/Avatar'
 import { todayKey, useGamesStats } from './gameData'
@@ -44,6 +45,7 @@ function makeRound(cats: LeaderCategory[], prevKey?: string): Round | null {
 }
 
 export default function HigherLowerGame() {
+  const { league, isCfb } = useLeague()
   const { user } = useAuth()
   const { stats, updateStats } = useGamesStats()
   const [group, setGroup] = useState<Group>('all')
@@ -52,8 +54,8 @@ export default function HigherLowerGame() {
   const [customRound, setCustomRound] = useState<{ group: Group; round: Round } | null>(null)
 
   const leadersQ = useQuery({
-    queryKey: ['nfl-leaders'],
-    queryFn: fetchLeaders,
+    queryKey: ['leaders', league],
+    queryFn: () => fetchLeaders(league),
     staleTime: 300_000,
   })
 
@@ -133,7 +135,7 @@ export default function HigherLowerGame() {
   }, [phase, guess, nextRound])
 
   if (leadersQ.isLoading || !round) {
-    return <p className="msg">Loading live NFL stat leaders…</p>
+    return <p className="msg">Loading live {isCfb ? 'CFB' : 'NFL'} stat leaders…</p>
   }
 
   const colorL = readableColor(round.left.team.color)
@@ -151,7 +153,7 @@ export default function HigherLowerGame() {
 
       <div className="card hl-stage">
         <div className="hl-cat-bar">
-          <span>SEASON STAT SHOWDOWN</span>
+          <span>{isCfb ? 'CFB SEASON STAT SHOWDOWN' : 'SEASON STAT SHOWDOWN'}</span>
           <b>{round.cat.title}</b>
         </div>
 

@@ -88,6 +88,23 @@ export interface Standings {
   conferences: { name: string; divisions: StandingGroup[]; seeds: StandingRow[] }[]
 }
 
+export interface PollEntry {
+  rank: number
+  previous: number | null
+  trend: string
+  points: number
+  firstPlaceVotes: number
+  record: string
+  team: Team
+}
+
+export interface PollRanking {
+  id: string
+  name: string
+  shortName: string
+  ranks: PollEntry[]
+}
+
 export interface TeamStatLine {
   name: string // ESPN's stable key, e.g. "totalYards"
   label: string

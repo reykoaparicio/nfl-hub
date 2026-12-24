@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { searchPlayers } from '../../api'
 import { useTeamDirectory } from '../../hooks/useTeamDirectory'
 import { useFollowedTeams } from '../../lib/follow'
+import { useLeague } from '../../lib/league'
 import { useScoreboard } from '../scores/useScoreboard'
 
 interface Hit { key: string; group: string; label: string; sub?: string; img?: string; icon?: string; go: () => void }
@@ -25,6 +26,7 @@ function parseCompareQuery(raw: string): [string, string] | null {
 }
 
 export default function SearchPalette({ onClose }: { onClose: () => void }) {
+  const { league, isCfb } = useLeague()
   const [q, setQ] = useState('')
   const [cursor, setCursor] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -40,20 +42,20 @@ export default function SearchPalette({ onClose }: { onClose: () => void }) {
   const cmpRight = cmpPair?.[1] ?? ''
 
   const players = useQuery({
-    queryKey: ['search-players', debounced],
-    queryFn: () => searchPlayers(debounced),
+    queryKey: ['search-players', league, debounced],
+    queryFn: () => searchPlayers(debounced, league),
     enabled: !cmpPair && debounced.length >= 2,
     staleTime: 60_000,
   })
   const cmpPlayersA = useQuery({
-    queryKey: ['search-players', cmpLeft],
-    queryFn: () => searchPlayers(cmpLeft),
+    queryKey: ['search-players', league, cmpLeft],
+    queryFn: () => searchPlayers(cmpLeft, league),
     enabled: Boolean(cmpPair && cmpLeft.length >= 2),
     staleTime: 60_000,
   })
   const cmpPlayersB = useQuery({
-    queryKey: ['search-players', cmpRight],
-    queryFn: () => searchPlayers(cmpRight),
+    queryKey: ['search-players', league, cmpRight],
+    queryFn: () => searchPlayers(cmpRight, league),
     enabled: Boolean(cmpPair && cmpRight.length >= 2),
     staleTime: 60_000,
   })
@@ -76,13 +78,13 @@ export default function SearchPalette({ onClose }: { onClose: () => void }) {
     // Empty query: show instant Quick Jump commands + My Teams + Direct Game Center Jumps
     if (term.length < 1) {
       const pages: { key: string; label: string; sub: string; icon: string; to: string }[] = [
-        { key: 'nav-scores', label: 'Scores', sub: 'Weekly scoreboard & Pick’em', icon: '🏈', to: '/' },
-        { key: 'nav-standings', label: 'Standings & Playoff Picture', sub: 'Divisions & seeding', icon: '📊', to: '/standings' },
-        { key: 'nav-leaders', label: 'MVP Race & League Leaders', sub: 'Top NFL stats', icon: '🏆', to: '/leaders' },
-        { key: 'nav-bracket', label: 'Playoff Bracket', sub: 'Interactive simulator', icon: '🗂️', to: '/bracket' },
-        { key: 'nav-compare', label: 'Compare Players & Teams', sub: 'Tip: type "Mahomes vs Allen" or "KC vs BUF"', icon: '⇄', to: '/compare' },
-        { key: 'nav-games', label: 'NFL 11 Daily Games', sub: 'Lineup, Build a Player, Grid 3×3, Guess & Higher/Lower', icon: '🎮', to: '/games' },
-        { key: 'nav-settings', label: 'Profile & Settings', sub: 'Favorite team & theme', icon: '⚙️', to: '/settings' },
+        { key: 'nav-scores', label: isCfb ? 'CFB Scores' : 'Scores', sub: 'Weekly scoreboard & Pick’em', icon: '🏈', to: '/' },
+        { key: 'nav-standings', label: isCfb ? 'CFP Top 25 & Conferences' : 'Standings & Playoff Picture', sub: isCfb ? 'AP Poll, CFP & FBS standings' : 'Divisions & seeding', icon: '📊', to: '/standings' },
+        { key: 'nav-leaders', label: isCfb ? 'Heisman Race & CFB Leaders' : 'MVP Race & League Leaders', sub: isCfb ? 'Top FBS stats' : 'Top NFL stats', icon: '🏆', to: '/leaders' },
+        { key: 'nav-bracket', label: isCfb ? '12-Team CFP Bracket' : 'Playoff Bracket', sub: 'Interactive simulator', icon: '🗂️', to: '/bracket' },
+        { key: 'nav-compare', label: 'Compare Players & Teams', sub: isCfb ? 'Tip: type "UGA vs OSU"' : 'Tip: type "Mahomes vs Allen" or "KC vs BUF"', icon: '⇄', to: '/compare' },
+        { key: 'nav-games', label: isCfb ? 'CFB 11 Daily Games' : 'NFL 11 Daily Games', sub: 'Lineup, Build a Star, Grid 3×3, Guess, Higher/Lower & Career Path', icon: '🎮', to: '/games' },
+        { key: 'nav-settings', label: 'Profile & Settings', sub: 'Favorite team, achievements & cloud sync', icon: '⚙️', to: '/settings' },
       ]
       for (const p of pages) {
         out.push({ key: p.key, group: 'Quick Jump', label: p.label, sub: p.sub, icon: p.icon, go: done(() => navigate(p.to)) })
@@ -204,7 +206,7 @@ export default function SearchPalette({ onClose }: { onClose: () => void }) {
       })
     }
     return out.slice(0, 20)
-  }, [term, dir, followed, board.data, players.data, cmpPlayersA.data, cmpPlayersB.data, navigate, onClose])
+  }, [term, dir, followed, board.data, players.data, cmpPlayersA.data, cmpPlayersB.data, isCfb, navigate, onClose])
 
   const activeIdx = Math.min(cursor, Math.max(0, hits.length - 1))
   const isSearching = players.isFetching || cmpPlayersA.isFetching || cmpPlayersB.isFetching

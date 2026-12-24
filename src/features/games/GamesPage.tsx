@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { useTeamDirectory } from '../../hooks/useTeamDirectory'
 import { useAchievements } from '../../lib/achievements'
+import { useLeague } from '../../lib/league'
 import AchievementsPanel from '../auth/AchievementsPanel'
 import { useAuth } from '../auth/authContext'
 import BuildPlayerGame from './BuildPlayerGame'
@@ -23,7 +24,7 @@ interface GameMeta {
   accent: string
 }
 
-const GAMES: GameMeta[] = [
+const NFL_GAMES: GameMeta[] = [
   {
     id: 'eleven',
     title: 'NFL 11 Lineup',
@@ -64,6 +65,51 @@ const GAMES: GameMeta[] = [
     title: 'NFL Career Path',
     tag: 'TEAM TIMELINE · 3 DIFFICULTIES',
     desc: 'Trace a player’s chronological NFL franchise timeline and name the star in 5 tries.',
+    accent: '#38bdf8',
+  },
+]
+
+const CFB_GAMES: GameMeta[] = [
+  {
+    id: 'eleven',
+    title: 'CFB 11 Lineup',
+    tag: 'SLOT DRAFT · 16-0 CFP SIM',
+    desc: 'Spin 32 college football powerhouses, draft Heisman legends & active stars, then chase a 16-0 National Title.',
+    accent: '#f5b335',
+  },
+  {
+    id: 'build',
+    title: 'Build a CFB Star',
+    tag: '8-ATTR BUILDER · HEISMAN SIM',
+    desc: 'Roll 8 college stars & Heisman legends, steal one attribute from each, then chase the Heisman & National Championship.',
+    accent: '#b07cff',
+  },
+  {
+    id: 'grid',
+    title: 'CFB Transfer Grid 3×3',
+    tag: 'SCHOOL × SCHOOL · 3 DIFFICULTIES',
+    desc: 'Name a transfer portal star or college legend who suited up for both the row and column schools.',
+    accent: '#5ab0ff',
+  },
+  {
+    id: 'guess',
+    title: 'Guess the CFB Player',
+    tag: 'WORDLE · 3 DIFFICULTIES',
+    desc: 'Crack today’s mystery college football star using school, conference, position, and jersey clues.',
+    accent: '#f5c542',
+  },
+  {
+    id: 'higher',
+    title: 'Higher or Lower',
+    tag: 'LIVE FBS STAT STREAK',
+    desc: 'Pick which college football leader has the higher live season stat and chase your all-time streak.',
+    accent: '#ff7b54',
+  },
+  {
+    id: 'career',
+    title: 'CFB Transfer Path',
+    tag: 'PORTAL TIMELINE · 3 DIFFICULTIES',
+    desc: 'Trace a star’s chronological college transfer portal path and name the player before running out of tries.',
     accent: '#38bdf8',
   },
 ]
@@ -264,14 +310,17 @@ function GamePreview({ id, logos }: { id: GameId; logos: string[] }) {
 export default function GamesPage() {
   const [params, setParams] = useSearchParams()
   const [showAchievements, setShowAchievements] = useState(false)
+  const { league, isCfb } = useLeague()
   const { user } = useAuth()
   const { unlockedCount, pendingCount, totalCount } = useAchievements(user?.uid)
   const { stats } = useGamesStats()
   const { dir } = useTeamDirectory()
   const today = todayKey()
 
-  // Pull a few recognizable NFL team logos for crisp live preview art
-  const sampleLogos = ['25', '2', '12', '21', '33', '8']
+  const games = isCfb ? CFB_GAMES : NFL_GAMES
+  // Pull recognizable logos for crisp live preview art
+  const sampleIds = isCfb ? ['61', '194', '333', '251', '2483', '130'] : ['25', '2', '12', '21', '33', '8']
+  const sampleLogos = sampleIds
     .map((id) => dir.get(id)?.team.logo)
     .filter((x): x is string => Boolean(x))
 
@@ -281,8 +330,8 @@ export default function GamesPage() {
       ? raw
       : 'eleven'
 
-  const meta = GAMES.find((g) => g.id === active) ?? GAMES[0]
-  useDocumentTitle(`${meta.title} · NFL 11 Games`)
+  const meta = games.find((g) => g.id === active) ?? games[0]
+  useDocumentTitle(`${meta.title} · ${isCfb ? 'CFB' : 'NFL'} 11 Games`)
 
   const selectGame = (id: GameId) => {
     setParams({ play: id }, { replace: true })
@@ -292,7 +341,7 @@ export default function GamesPage() {
     if (id === 'eleven') {
       const playedToday = stats.elevenDailyDone === today
       const metric = stats.elevenRings > 0
-        ? `🏆 ${stats.elevenRings} SB · ${stats.elevenBestWins}W`
+        ? `🏆 ${stats.elevenRings} ${isCfb ? 'Titles' : 'SB'} · ${stats.elevenBestWins}W`
         : stats.elevenBestWins > 0
           ? `Best ${stats.elevenBestWins}W`
           : stats.elevenBest > 0
@@ -303,7 +352,7 @@ export default function GamesPage() {
     if (id === 'build') {
       const playedToday = stats.buildDailyDone === today
       const metric = stats.buildRings > 0
-        ? `🏆 ${stats.buildRings} SB · ${stats.buildBestOvr} OVR`
+        ? `🏆 ${stats.buildRings} ${isCfb ? 'Titles' : 'SB'} · ${stats.buildBestOvr} OVR`
         : stats.buildBestSeason > 0
           ? `Best ${stats.buildBestSeason} pts`
           : stats.buildBestOvr > 0
@@ -335,10 +384,14 @@ export default function GamesPage() {
     <div className="games-page">
       <div className="games-head games-head-row">
         <div>
-          <span className="games-eyebrow">NFL 11 · DAILY &amp; UNLIMITED ARCADE</span>
-          <h1>NFL Games</h1>
+          <span className="games-eyebrow">
+            {isCfb ? 'CFB 11 · COLLEGE FOOTBALL ARCADE' : 'NFL 11 · DAILY & UNLIMITED ARCADE'}
+          </span>
+          <h1>{isCfb ? 'College Football Games' : 'NFL Games'}</h1>
           <p className="bk-sub">
-            Daily football trivia, lineup builders, and stat showdowns — verified 100% live against current NFL rosters &amp; stats.
+            {isCfb
+              ? 'College football trivia, Heisman builders, transfer portal grids, and stat showdowns — verified live against FBS rosters & stats.'
+              : 'Daily football trivia, lineup builders, and stat showdowns — verified 100% live against current NFL rosters & stats.'}
           </p>
         </div>
         <button
@@ -354,8 +407,8 @@ export default function GamesPage() {
         </button>
       </div>
 
-      <div className="games-deck" role="tablist" aria-label="NFL mini-games">
-        {GAMES.map((g) => {
+      <div className="games-deck" role="tablist" aria-label={isCfb ? 'College Football mini-games' : 'NFL mini-games'}>
+        {games.map((g) => {
           const isOn = g.id === active
           const { playedToday, metric } = badgesFor(g.id)
           const isStreak = metric.startsWith('🔥') || metric.startsWith('🏆')
@@ -391,12 +444,12 @@ export default function GamesPage() {
       </div>
 
       <section className="game-stage" aria-label={meta.title}>
-        {active === 'eleven' && <NflElevenGame />}
-        {active === 'build' && <BuildPlayerGame />}
-        {active === 'grid' && <NflGridGame />}
-        {active === 'guess' && <GuessPlayerGame />}
-        {active === 'higher' && <HigherLowerGame />}
-        {active === 'career' && <CareerPathGame />}
+        {active === 'eleven' && <NflElevenGame key={`eleven-${league}`} />}
+        {active === 'build' && <BuildPlayerGame key={`build-${league}`} />}
+        {active === 'grid' && <NflGridGame key={`grid-${league}`} />}
+        {active === 'guess' && <GuessPlayerGame key={`guess-${league}`} />}
+        {active === 'higher' && <HigherLowerGame key={`higher-${league}`} />}
+        {active === 'career' && <CareerPathGame key={`career-${league}`} />}
       </section>
 
       {showAchievements && (
@@ -405,12 +458,12 @@ export default function GamesPage() {
             className="palette ach-modal"
             role="dialog"
             aria-modal="true"
-            aria-label="NFLHub Achievements"
+            aria-label={`${isCfb ? 'CFBHub' : 'NFLHub'} Achievements`}
             onMouseDown={(e) => e.stopPropagation()}
           >
             <div className="gp-head">
               <div>
-                <b>🏆 NFLHub Achievements</b>
+                <b>🏆 {isCfb ? 'CFBHub' : 'NFLHub'} Achievements</b>
                 <small>
                   {user
                     ? `Signed in · ${unlockedCount} of ${totalCount} saved to your profile`

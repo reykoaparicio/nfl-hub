@@ -2197,3 +2197,26 @@
 .prof-sync-chip.sync-synced { border-color: #2ee59d55; color: var(--accent); background: #102a1f; }
 .prof-sync-chip.sync-syncing { border-color: #5ab0ff55; color: #8cc9ff; }
 .prof-sync-chip.sync-offline { border-color: #f5c54255; color: #f5c542; }
+
+/* ---- CFB Polls & 12-Team CFP Bracket ---- */
+.cfb-poll-card { padding: 14px 16px; }
+.cfb-poll-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.cfb-poll-head h3 { margin: 2px 0 0; font-size: 1.05rem; }
+.cfb-cut-note { font-size: .72rem; color: var(--accent); font-weight: 700; }
+.cfb-fpv { color: var(--mute); font-size: .74rem; margin-left: 4px; }
+.cfb-byes { display: flex; flex-wrap: wrap; gap: 6px; }
+.cfp-rounds {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+@media (max-width: 900px) {
+  .cfp-rounds { grid-template-columns: 1fr; }
+}

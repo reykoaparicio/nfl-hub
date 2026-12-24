@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import type { TeamInfo } from '../../hooks/useTeamDirectory'
 import { useFollowedTeams } from '../../lib/follow'
 import type { Scope } from '../../lib/filters'
+import { useLeague } from '../../lib/league'
 
 interface Props {
   scope: Scope
@@ -53,13 +54,20 @@ function RailItem({
 }
 
 export default function LeftRail({ scope, onScope, dir }: Props) {
+  const { isCfb } = useLeague()
   const { ids } = useFollowedTeams()
   const divTeams = new Map<string, TeamInfo[]>()
+  const confTeams = new Map<string, TeamInfo[]>()
   for (const t of dir.values()) {
     divTeams.set(t.division, [...(divTeams.get(t.division) ?? []), t])
+    confTeams.set(t.conf, [...(confTeams.get(t.conf) ?? []), t])
   }
   const divisions = [...divTeams.keys()].sort(compareDivision)
+  const cfbConfs = [...confTeams.keys()]
   for (const list of divTeams.values()) {
+    list.sort((a, b) => b.row.wins - a.row.wins || a.team.abbr.localeCompare(b.team.abbr))
+  }
+  for (const list of confTeams.values()) {
     list.sort((a, b) => b.row.wins - a.row.wins || a.team.abbr.localeCompare(b.team.abbr))
   }
 
@@ -89,62 +97,97 @@ export default function LeftRail({ scope, onScope, dir }: Props) {
       <h3 className="rail-h">Browse</h3>
       <RailItem s={{ kind: 'all' }} active={isOn({ kind: 'all' })} onScope={onScope}>All games</RailItem>
       <RailItem s={{ kind: 'prime' }} active={isOn({ kind: 'prime' })} onScope={onScope}>Prime Time</RailItem>
-      <Link className="rail-item" to="/standings?view=playoff">Playoff picture ›</Link>
+      <Link className="rail-item" to={isCfb ? '/standings' : '/standings?view=playoff'}>
+        {isCfb ? 'CFP Top 25 ›' : 'Playoff picture ›'}
+      </Link>
 
-      <h3 className="rail-h">Conference</h3>
-      <RailItem
-        s={{ kind: 'conf', conf: 'AFC' }}
-        active={isOn({ kind: 'conf', conf: 'AFC' })}
-        title="Filter slate to games featuring AFC teams"
-        onScope={onScope}
-      >
-        <img src={CONF_LOGO.AFC} alt="" width={18} height={18} className="rail-conf-logo" />
-        <span>AFC</span>
-        {isOn({ kind: 'conf', conf: 'AFC' }) && <span className="rail-active-pill">Active</span>}
-      </RailItem>
-      <RailItem
-        s={{ kind: 'conf', conf: 'NFC' }}
-        active={isOn({ kind: 'conf', conf: 'NFC' })}
-        title="Filter slate to games featuring NFC teams"
-        onScope={onScope}
-      >
-        <img src={CONF_LOGO.NFC} alt="" width={18} height={18} className="rail-conf-logo" />
-        <span>NFC</span>
-        {isOn({ kind: 'conf', conf: 'NFC' }) && <span className="rail-active-pill">Active</span>}
-      </RailItem>
+      {isCfb ? (
+        <>
+          <h3 className="rail-h">Conferences</h3>
+          {cfbConfs.map((cName) => {
+            const s: Scope = { kind: 'conf', conf: cName }
+            const teams = confTeams.get(cName) ?? []
+            const active = isOn(s)
+            return (
+              <RailItem
+                key={cName}
+                s={s}
+                active={active}
+                title={`Filter slate to ${cName} games`}
+                onScope={onScope}
+              >
+                <span className="rail-div-name">{cName}</span>
+                {active ? (
+                  <span className="rail-active-pill">Active</span>
+                ) : (
+                  <span className="rail-div-logos" aria-hidden="true">
+                    {teams.slice(0, 3).map((t) => (
+                      <img key={t.team.id} src={t.team.logo} alt="" width={16} height={16} />
+                    ))}
+                  </span>
+                )}
+              </RailItem>
+            )
+          })}
+        </>
+      ) : (
+        <>
+          <h3 className="rail-h">Conference</h3>
+          <RailItem
+            s={{ kind: 'conf', conf: 'AFC' }}
+            active={isOn({ kind: 'conf', conf: 'AFC' })}
+            title="Filter slate to games featuring AFC teams"
+            onScope={onScope}
+          >
+            <img src={CONF_LOGO.AFC} alt="" width={18} height={18} className="rail-conf-logo" />
+            <span>AFC</span>
+            {isOn({ kind: 'conf', conf: 'AFC' }) && <span className="rail-active-pill">Active</span>}
+          </RailItem>
+          <RailItem
+            s={{ kind: 'conf', conf: 'NFC' }}
+            active={isOn({ kind: 'conf', conf: 'NFC' })}
+            title="Filter slate to games featuring NFC teams"
+            onScope={onScope}
+          >
+            <img src={CONF_LOGO.NFC} alt="" width={18} height={18} className="rail-conf-logo" />
+            <span>NFC</span>
+            {isOn({ kind: 'conf', conf: 'NFC' }) && <span className="rail-active-pill">Active</span>}
+          </RailItem>
 
-      <h3 className="rail-h">Divisions</h3>
-      {divisions.map((d, idx) => {
-        const s: Scope = { kind: 'div', division: d }
-        const teams = divTeams.get(d) ?? []
-        const prevConf = idx > 0 ? divisions[idx - 1].split(' ')[0] : null
-        const curConf = d.split(' ')[0]
-        const active = isOn(s)
-        return (
-          <div key={d} className={prevConf && prevConf !== curConf ? 'rail-div-sep' : undefined}>
-            <RailItem
-              s={s}
-              active={active}
-              title={`Filter slate to ${d} matchups (${teams.map((t) => t.team.abbr).join(', ')})`}
-              onScope={onScope}
-            >
-              <span className="rail-div-name">{d}</span>
-              <span className="rail-div-logos" aria-hidden="true">
-                {teams.map((t) => (
-                  <img
-                    key={t.team.id}
-                    src={t.team.logo}
-                    alt=""
-                    title={t.team.name}
-                    width={16}
-                    height={16}
-                  />
-                ))}
-              </span>
-            </RailItem>
-          </div>
-        )
-      })}
+          <h3 className="rail-h">Divisions</h3>
+          {divisions.map((d, idx) => {
+            const s: Scope = { kind: 'div', division: d }
+            const teams = divTeams.get(d) ?? []
+            const prevConf = idx > 0 ? divisions[idx - 1].split(' ')[0] : null
+            const curConf = d.split(' ')[0]
+            const active = isOn(s)
+            return (
+              <div key={d} className={prevConf && prevConf !== curConf ? 'rail-div-sep' : undefined}>
+                <RailItem
+                  s={s}
+                  active={active}
+                  title={`Filter slate to ${d} matchups (${teams.map((t) => t.team.abbr).join(', ')})`}
+                  onScope={onScope}
+                >
+                  <span className="rail-div-name">{d}</span>
+                  <span className="rail-div-logos" aria-hidden="true">
+                    {teams.map((t) => (
+                      <img
+                        key={t.team.id}
+                        src={t.team.logo}
+                        alt=""
+                        title={t.team.name}
+                        width={16}
+                        height={16}
+                      />
+                    ))}
+                  </span>
+                </RailItem>
+              </div>
+            )
+          })}
+        </>
+      )}
     </aside>
   )
 }

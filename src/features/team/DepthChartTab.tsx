@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchInjuries, fetchTeamDepthChart, type InjuryItem, type LineupStarter, type Team } from '../../api'
+import { useLeague } from '../../lib/league'
 import Avatar from '../game/Avatar'
 
 type UnitFilter = 'all' | 'offense' | 'defense' | 'special'
@@ -82,16 +83,17 @@ function UnitCard({
 }
 
 export default function DepthChartTab({ team, color }: { team: Team; color: string }) {
+  const { league } = useLeague()
   const [unit, setUnit] = useState<UnitFilter>('all')
 
   const dcQ = useQuery({
-    queryKey: ['depthchart', team.id, CURRENT_YEAR],
-    queryFn: () => fetchTeamDepthChart(team.id, CURRENT_YEAR),
+    queryKey: ['depthchart', league, team.id, CURRENT_YEAR],
+    queryFn: () => fetchTeamDepthChart(team.id, CURRENT_YEAR, league),
     staleTime: 600_000,
   })
   const injQ = useQuery({
-    queryKey: ['injuries'],
-    queryFn: fetchInjuries,
+    queryKey: ['injuries', league],
+    queryFn: () => fetchInjuries(league),
     staleTime: 300_000,
   })
 

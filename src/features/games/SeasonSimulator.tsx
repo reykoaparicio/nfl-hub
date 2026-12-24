@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { unlockAchievement } from '../../lib/achievements'
+import { useLeague } from '../../lib/league'
 import { useAuth } from '../auth/authContext'
 import type { Team } from '../../api'
 import type { TeamInfo } from '../../hooks/useTeamDirectory'
@@ -188,7 +189,7 @@ function simulateSingleGame(
   }
 }
 
-function simulateFullSeason(starters: SimStarter[], teamInfos: TeamInfo[]): SeasonOutcome {
+function simulateFullSeason(starters: SimStarter[], teamInfos: TeamInfo[], isCfb: boolean): SeasonOutcome {
   const off = starters.filter((s) => s.group === 'offense')
   const def = starters.filter((s) => s.group === 'defense')
   // QB counts slightly extra on offense
@@ -198,8 +199,12 @@ function simulateFullSeason(starters: SimStarter[], teamInfos: TeamInfo[]): Seas
   const defOvr = def.reduce((s, p) => s + p.gradeInfo.ovr, 0) / (def.length || 1)
   const totalOvr = offOvr * 0.54 + defOvr * 0.46
 
-  // Build 17-game schedule from all 32 real NFL franchises
-  const schedule = shuffle(teamInfos).slice(0, 17)
+  const regLen = isCfb ? 12 : 17
+  const playoffCutoff = isCfb ? 8 : 9
+  const byeCutoff = isCfb ? 11 : 14
+
+  // Build regular-season schedule from real teams
+  const schedule = shuffle(teamInfos).slice(0, regLen)
   const games: SimGameResult[] = []
   let regWins = 0
   let regLosses = 0
@@ -211,7 +216,7 @@ function simulateFullSeason(starters: SimStarter[], teamInfos: TeamInfo[]): Seas
     else regLosses++
   })
 
-  // Playoffs: need 9+ wins to make the postseason; 14+ wins earns #1 Seed First-Round Bye (3 rounds for 20-0!)
+  // Playoffs: NFL (9+ wins, 14+ bye) vs CFB 12-Team CFP (8+ wins, 11+ top-4 bye)
   const contenders = [...teamInfos]
     .sort((a, b) => teamInfoOvr(b) - teamInfoOvr(a))
     .slice(0, 10)
@@ -219,11 +224,23 @@ function simulateFullSeason(starters: SimStarter[], teamInfos: TeamInfo[]): Seas
 
   let playoffWins = 0
   let wonSuperBowl = false
-  let playoffResult = 'Missed Playoffs'
+  let playoffResult = isCfb ? 'Missed CFP Playoffs' : 'Missed Playoffs'
 
-  if (regWins >= 9) {
-    const rounds: { label: string; oppBoost: number; lossText: string }[] =
-      regWins >= 14
+  if (regWins >= playoffCutoff) {
+    const rounds: { label: string; oppBoost: number; lossText: string }[] = isCfb
+      ? regWins >= byeCutoff
+        ? [
+            { label: 'DIV', oppBoost: 1, lossText: 'Lost in CFP Quarterfinal' },
+            { label: 'CONF', oppBoost: 2, lossText: 'Lost in CFP Semifinal' },
+            { label: 'SB', oppBoost: 3, lossText: 'Lost in National Championship' },
+          ]
+        : [
+            { label: 'WC', oppBoost: 0, lossText: 'Lost in CFP First Round' },
+            { label: 'DIV', oppBoost: 1, lossText: 'Lost in CFP Quarterfinal' },
+            { label: 'CONF', oppBoost: 2, lossText: 'Lost in CFP Semifinal' },
+            { label: 'SB', oppBoost: 3, lossText: 'Lost in National Championship' },
+          ]
+      : regWins >= byeCutoff
         ? [
             { label: 'DIV', oppBoost: 1, lossText: 'Lost in Divisional Round' },
             { label: 'CONF', oppBoost: 2, lossText: 'Lost in Conference Championship' },
@@ -256,7 +273,13 @@ function simulateFullSeason(starters: SimStarter[], teamInfos: TeamInfo[]): Seas
         playoffWins++
         if (rd.label === 'SB') {
           wonSuperBowl = true
-          playoffResult = regLosses === 0 ? '20-0 UNDEFEATED SUPER BOWL CHAMPS' : 'Super Bowl Champions'
+          playoffResult = isCfb
+            ? regLosses === 0
+              ? `${regWins + playoffWins}-0 UNDEFEATED NATIONAL CHAMPS`
+              : 'National Champions'
+            : regLosses === 0
+              ? '20-0 UNDEFEATED SUPER BOWL CHAMPS'
+              : 'Super Bowl Champions'
         }
       } else {
         alive = false
@@ -291,7 +314,7 @@ function simulateFullSeason(starters: SimStarter[], teamInfos: TeamInfo[]): Seas
     pa,
     seasonMvp,
     seasonMvpCount,
-    gotBye: regWins >= 14,
+    gotBye: regWins >= byeCutoff,
     offOvr,
     defOvr,
     totalOvr,
@@ -310,9 +333,12 @@ export default function SeasonSimulator({
   onNewDraft: () => void
 }) {
   const navigate = useNavigate()
+  const { isCfb } = useLeague()
   const { user } = useAuth()
   const { stats, updateStats } = useGamesStats()
-  const [outcome] = useState<SeasonOutcome>(() => simulateFullSeason(starters, teamInfos))
+  const [outcome] = useState<SeasonOutcome>(() => simulateFullSeason(starters, teamInfos, isCfb))
+  const regTotalGames = isCfb ? 12 : 17
+  const playoffCutoff = isCfb ? 8 : 9
   const [revealed, setRevealed] = useState(0)
   const [running, setRunning] = useState(true)
   const [copied, setCopied] = useState(false)
@@ -369,7 +395,7 @@ export default function SeasonSimulator({
     const totalL = outcome.regLosses + (outcome.wonSuperBowl ? 0 : outcome.games.filter((g) => g.stage === 'playoff' && !g.won).length)
     const mvpStr = outcome.seasonMvp ? `MVP: ${outcome.seasonMvp.name} (${outcome.seasonMvp.role})` : ''
     const text = [
-      `NFL 11 Season Sim · Squad Grade ${grade.grade} (${outcome.totalOvr.toFixed(1)} OVR)`,
+      `${isCfb ? 'CFB' : 'NFL'} 11 Season Sim · Squad Grade ${grade.grade} (${outcome.totalOvr.toFixed(1)} OVR)`,
       `Regular Season: ${regStr} · Overall: ${totalW}-${totalL}`,
       `Result: ${outcome.wonSuperBowl ? '🏆 ' : ''}${outcome.playoffResult}`,
       mvpStr,
@@ -419,15 +445,22 @@ export default function SeasonSimulator({
   const papg = (livePa / gamesPlayed).toFixed(1)
   const regPct = liveReg.length > 0 ? (regW / liveReg.length).toFixed(3).replace(/^0/, '') : '.000'
   const playoffByLabel = new Map(livePlayoff.map((g) => [g.label, g]))
-  const showPlayoffTrack = livePlayoff.length > 0 || (done && outcome.regWins >= 9)
+  const showPlayoffTrack = livePlayoff.length > 0 || (done && outcome.regWins >= playoffCutoff)
   const eliminated = done && !outcome.wonSuperBowl
 
-  const PLAYOFF_STAGES: { key: 'WC' | 'DIV' | 'CONF' | 'SB'; name: string }[] = [
-    { key: 'WC', name: 'Wild Card' },
-    { key: 'DIV', name: 'Divisional' },
-    { key: 'CONF', name: 'Conf. Champ' },
-    { key: 'SB', name: 'Super Bowl' },
-  ]
+  const PLAYOFF_STAGES: { key: 'WC' | 'DIV' | 'CONF' | 'SB'; name: string }[] = isCfb
+    ? [
+        { key: 'WC', name: 'First Round' },
+        { key: 'DIV', name: 'Quarterfinals' },
+        { key: 'CONF', name: 'Semifinals' },
+        { key: 'SB', name: 'National Title' },
+      ]
+    : [
+        { key: 'WC', name: 'Wild Card' },
+        { key: 'DIV', name: 'Divisional' },
+        { key: 'CONF', name: 'Conf. Champ' },
+        { key: 'SB', name: 'Super Bowl' },
+      ]
 
   return (
     <div className="sim-shell">
@@ -440,13 +473,13 @@ export default function SeasonSimulator({
             <span className="wl-eyebrow">
               {done
                 ? outcome.undefeated
-                  ? 'PERFECT SEASON · 20-0 IMMORTALITY'
+                  ? isCfb ? 'PERFECT SEASON · UNDEFEATED NATIONAL CHAMPS' : 'PERFECT SEASON · 20-0 IMMORTALITY'
                   : outcome.wonSuperBowl
-                    ? 'SUPER BOWL CHAMPIONS'
+                    ? isCfb ? 'NATIONAL CHAMPIONS' : 'SUPER BOWL CHAMPIONS'
                     : 'SEASON FINAL'
                 : stillUndefeated
-                  ? 'UNDEFEATED RUN · CHASING 20-0'
-                  : 'NFL SEASON SIMULATION'}
+                  ? isCfb ? 'UNDEFEATED RUN · CHASING PERFECTION' : 'UNDEFEATED RUN · CHASING 20-0'
+                  : isCfb ? 'CFB SEASON SIMULATION' : 'NFL SEASON SIMULATION'}
             </span>
             <div className="sim-rec-line">
               <h2 className="num">{curW}–{curL}</h2>
@@ -456,7 +489,7 @@ export default function SeasonSimulator({
                 </span>
               ) : (
                 <span className="sim-outcome-pill live">
-                  {livePlayoff.length > 0 ? 'Playoffs Live' : `Week ${Math.min(17, liveReg.length)} of 17`}
+                  {livePlayoff.length > 0 ? (isCfb ? 'CFP Live' : 'Playoffs Live') : `Week ${Math.min(regTotalGames, liveReg.length)} of ${regTotalGames}`}
                 </span>
               )}
             </div>
@@ -517,8 +550,8 @@ export default function SeasonSimulator({
               <b>{regW}–{regL}</b>
               <small>{regPct}</small>
             </div>
-            <div className="sim-barcode" aria-label="17-week win/loss timeline">
-              {Array.from({ length: 17 }, (_, i) => {
+            <div className="sim-barcode" aria-label={`${regTotalGames}-week win/loss timeline`}>
+              {Array.from({ length: regTotalGames }, (_, i) => {
                 const g = liveReg[i]
                 return (
                   <span
@@ -555,7 +588,7 @@ export default function SeasonSimulator({
                   ? '#1 Seed · First-Round Bye'
                   : stats.elevenRings > 0
                     ? `Career Rings: 🏆 ${stats.elevenRings}`
-                    : 'Road to the Super Bowl'}
+                    : isCfb ? 'Road to the National Title' : 'Road to the Super Bowl'}
             </span>
           </div>
 
@@ -591,12 +624,14 @@ export default function SeasonSimulator({
       {showPlayoffTrack && (
         <div className="card sim-section">
           <div className="sim-sec-head">
-            <h3 className="sim-h">NFL Playoffs · Road to the Super Bowl</h3>
+            <h3 className="sim-h">
+              {isCfb ? '12-Team CFP · Road to the National Title' : 'NFL Playoffs · Road to the Super Bowl'}
+            </h3>
             <small className="sim-po-summary">
               {outcome.wonSuperBowl && done
-                ? '🏆 Super Bowl Champions'
+                ? isCfb ? '🏆 National Champions' : '🏆 Super Bowl Champions'
                 : outcome.gotBye
-                  ? '#1 Seed · First-Round Bye'
+                  ? isCfb ? 'Top-4 Seed · First-Round Bye' : '#1 Seed · First-Round Bye'
                   : `${livePlayoff.filter((g) => g.won).length}–${livePlayoff.filter((g) => !g.won).length} Postseason`}
             </small>
           </div>
@@ -666,10 +701,10 @@ export default function SeasonSimulator({
         </div>
       )}
 
-      {/* 17-Week Regular Season Game Log */}
+      {/* Regular Season Game Log */}
       <div className="card sim-section">
         <div className="sim-sec-head">
-          <h3 className="sim-h">17-Game Regular Season</h3>
+          <h3 className="sim-h">{regTotalGames}-Game Regular Season</h3>
           <small className="num">{regW}–{regL}</small>
         </div>
         <div className="sim-week-grid">
@@ -718,11 +753,17 @@ export default function SeasonSimulator({
             </div>
 
             <span className="champ-eyebrow">
-              {outcome.undefeated ? 'PERFECT 20-0 · UNDEFEATED SEASON' : 'WORLD CHAMPIONS'}
+              {outcome.undefeated
+                ? isCfb ? 'PERFECT SEASON · UNDEFEATED NATIONAL CHAMPS' : 'PERFECT 20-0 · UNDEFEATED SEASON'
+                : isCfb ? 'NATIONAL CHAMPIONS' : 'WORLD CHAMPIONS'}
             </span>
-            <h2>{outcome.undefeated ? 'You Went Undefeated!' : 'You Won the Super Bowl!'}</h2>
+            <h2>
+              {outcome.undefeated
+                ? 'You Went Undefeated!'
+                : isCfb ? 'You Won the National Title!' : 'You Won the Super Bowl!'}
+            </h2>
             <p className="champ-sub">
-              Your drafted Starting 11 conquered the NFL with a{' '}
+              Your drafted Starting 11 conquered {isCfb ? 'college football' : 'the NFL'} with a{' '}
               <b>{outcome.regWins + outcome.playoffWins}–{outcome.regLosses}</b> championship run
               ({outcome.regWins}–{outcome.regLosses} reg · {outcome.playoffWins}–0 playoffs).
             </p>
@@ -773,9 +814,15 @@ export default function SeasonSimulator({
 
             {pickingOther && (
               <div className="champ-other-games">
-                <button type="button" onClick={() => navigate('/games?play=build')}>Build a Player</button>
-                <button type="button" onClick={() => navigate('/games?play=grid')}>NFL Grid 3×3</button>
-                <button type="button" onClick={() => navigate('/games?play=guess')}>Guess the Player</button>
+                <button type="button" onClick={() => navigate('/games?play=build')}>
+                  {isCfb ? 'Build a CFB Star' : 'Build a Player'}
+                </button>
+                <button type="button" onClick={() => navigate('/games?play=grid')}>
+                  {isCfb ? 'CFB Transfer Grid' : 'NFL Grid 3×3'}
+                </button>
+                <button type="button" onClick={() => navigate('/games?play=guess')}>
+                  {isCfb ? 'Guess the CFB Player' : 'Guess the Player'}
+                </button>
                 <button type="button" onClick={() => navigate('/games?play=higher')}>Higher or Lower</button>
               </div>
             )}

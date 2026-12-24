@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { SITE, get } from './client.ts'
+import { getActiveLeague, type LeagueId } from '../lib/league.ts'
+import { coreBase, get, siteBase } from './client.ts'
 import { mapGame, mapTeam } from './mappers.ts'
 import type { LineupStarter, Roster, RosterGroup, RosterPlayer, Schedule, TeamLineup } from './types.ts'
 
@@ -7,8 +8,8 @@ import type { LineupStarter, Roster, RosterGroup, RosterPlayer, Schedule, TeamLi
  * Team profile + schedule come from one request. ESPN's dedicated `/teams/{id}` endpoint sends no
  * CORS headers, so browsers can't call it; the schedule response carries the same identity fields.
  */
-export async function fetchSchedule(id: string): Promise<Schedule> {
-  const j = await get(`${SITE}/teams/${id}/schedule`)
+export async function fetchSchedule(id: string, league: LeagueId = getActiveLeague()): Promise<Schedule> {
+  const j = await get(`${siteBase(league)}/teams/${id}/schedule`)
   const items = (j.events ?? []).map((e: any) => ({
     week: e.week?.number ?? 0,
     seasonType: e.seasonType?.type ?? 2,
@@ -34,8 +35,8 @@ const GROUP_NAMES: Record<string, string> = {
   injuredReserveOrOut: 'Injured Reserve', practiceSquad: 'Practice Squad',
 }
 
-export async function fetchRoster(id: string): Promise<Roster> {
-  const j = await get(`${SITE}/teams/${id}/roster`)
+export async function fetchRoster(id: string, league: LeagueId = getActiveLeague()): Promise<Roster> {
+  const j = await get(`${siteBase(league)}/teams/${id}/roster`)
   const groups: RosterGroup[] = (j.athletes ?? [])
     .filter((g: any) => g.items?.length)
     .map((g: any) => ({
@@ -58,8 +59,8 @@ export async function fetchRoster(id: string): Promise<Roster> {
   return { groups, coach: c ? `${c.firstName} ${c.lastName}` : undefined }
 }
 
-const CORE_DEPTH_URL = (seasonYear: number, teamId: string) =>
-  `https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/${seasonYear}/teams/${teamId}/depthcharts`
+const CORE_DEPTH_URL = (seasonYear: number, teamId: string, league: LeagueId) =>
+  `${coreBase(league)}/seasons/${seasonYear}/teams/${teamId}/depthcharts`
 
 const OFFENSE_ORDER = ['qb', 'rb', 'fb', 'wr', 'te', 'lt', 'lg', 'c', 'rg', 'rt']
 const DEFENSE_ORDER = ['lde', 'ldt', 'nt', 'dt', 'rdt', 'rde', 'wlb', 'slb', 'mlb', 'lilb', 'rilb', 'olb', 'lcb', 'rcb', 'nb', 'fs', 'ss']
@@ -96,10 +97,14 @@ function buildStarter(
  * Fetches live official NFL depth charts (CORS-enabled ESPN Core API) joined with the team roster
  * so every projected starter has headshot, jersey number, position, and backup name.
  */
-export async function fetchTeamDepthChart(teamId: string, seasonYear: number): Promise<TeamLineup> {
+export async function fetchTeamDepthChart(
+  teamId: string,
+  seasonYear: number,
+  league: LeagueId = getActiveLeague(),
+): Promise<TeamLineup> {
   const [roster, dcRaw] = await Promise.all([
-    fetchRoster(teamId),
-    get(CORE_DEPTH_URL(seasonYear, teamId)).catch(() => null),
+    fetchRoster(teamId, league),
+    get(CORE_DEPTH_URL(seasonYear, teamId, league)).catch(() => null),
   ])
 
   const byId = new Map<string, RosterPlayer>()

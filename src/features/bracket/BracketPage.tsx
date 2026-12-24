@@ -5,7 +5,9 @@ import QueryState from '../../components/QueryState'
 import { readableColor } from '../../lib/color'
 import { exportBracketPng } from '../../lib/exportCard'
 import { unlockAchievement } from '../../lib/achievements'
+import { useLeague } from '../../lib/league'
 import { useAuth } from '../auth/authContext'
+import CfpBracketView from './CfpBracketView'
 import { useStandings } from '../standings/useStandings'
 import { useScoreboard } from '../scores/useScoreboard'
 import {
@@ -158,11 +160,14 @@ function ConferenceView({
 }
 
 export default function BracketPage() {
+  const { isCfb } = useLeague()
   const [confMode, setConfMode] = useState<ConfViewMode>('both')
   const query = useStandings()
   const board = useScoreboard()
   const { user, openAuth } = useAuth()
   const { picks, pick, setAll, reset } = useBracketPicks(user?.uid)
+
+  if (isCfb) return <CfpBracketView />
 
   return (
     <div className="bk-page">

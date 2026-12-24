@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchTeamDepthChart, type GameDetail, type LineupStarter, type PreviewInjury, type TeamLineup } from '../../api'
 import { readableColor } from '../../lib/color'
+import { useLeague } from '../../lib/league'
 import Avatar from './Avatar'
 
 type Unit = 'offense' | 'defense' | 'special'
@@ -152,6 +153,7 @@ function TeamLineupColumn({
 }
 
 export default function LineupsTab({ d }: { d: GameDetail }) {
+  const { league } = useLeague()
   const [unit, setUnit] = useState<Unit>('offense')
   const { game, preview } = d
   const seasonYear = preview?.seasonYear ?? CURRENT_YEAR
@@ -159,13 +161,13 @@ export default function LineupsTab({ d }: { d: GameDetail }) {
   const homeColor = readableColor(game.home.team.color)
 
   const awayQ = useQuery({
-    queryKey: ['depthchart', game.away.team.id, seasonYear],
-    queryFn: () => fetchTeamDepthChart(game.away.team.id, seasonYear),
+    queryKey: ['depthchart', league, game.away.team.id, seasonYear],
+    queryFn: () => fetchTeamDepthChart(game.away.team.id, seasonYear, league),
     staleTime: 600_000,
   })
   const homeQ = useQuery({
-    queryKey: ['depthchart', game.home.team.id, seasonYear],
-    queryFn: () => fetchTeamDepthChart(game.home.team.id, seasonYear),
+    queryKey: ['depthchart', league, game.home.team.id, seasonYear],
+    queryFn: () => fetchTeamDepthChart(game.home.team.id, seasonYear, league),
     staleTime: 600_000,
   })
 

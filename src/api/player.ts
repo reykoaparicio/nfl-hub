@@ -1,8 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { get } from './client.ts'
+import { getActiveLeague, type LeagueId } from '../lib/league.ts'
+import { get, webBase } from './client.ts'
 import type { GameLog, GameLogRow, PlayerProfile, StatCategory } from './types.ts'
 
-const BASE = 'https://site.web.api.espn.com/apis/common/v3/sports/football/nfl/athletes'
+const athleteBase = (league: LeagueId) => `${webBase(league)}/athletes`
 
 /** ESPN sends day-first "17/9/1995", which US readers misparse — spell the month out. */
 function formatDob(dob?: string): string {
@@ -13,8 +14,8 @@ function formatDob(dob?: string): string {
   })
 }
 
-export async function fetchPlayer(id: string): Promise<PlayerProfile> {
-  const a = (await get(`${BASE}/${id}`)).athlete
+export async function fetchPlayer(id: string, league: LeagueId = getActiveLeague()): Promise<PlayerProfile> {
+  const a = (await get(`${athleteBase(league)}/${id}`)).athlete
   const born = [formatDob(a.displayDOB), a.displayBirthPlace].filter(Boolean).join(' · ')
   return {
     id: String(a.id),
@@ -51,10 +52,10 @@ export async function fetchPlayer(id: string): Promise<PlayerProfile> {
 }
 
 /** Career stats, one table per category (passing, rushing, …). Empty for players with no stats. */
-export async function fetchPlayerStats(id: string): Promise<StatCategory[]> {
+export async function fetchPlayerStats(id: string, league: LeagueId = getActiveLeague()): Promise<StatCategory[]> {
   let j: any
   try {
-    j = await get(`${BASE}/${id}/stats`)
+    j = await get(`${athleteBase(league)}/${id}/stats`)
   } catch (e) {
     // ESPN answers 404 (not an empty list) for players who have never recorded a stat, e.g. linemen.
     if (String(e).includes(' 404 ')) return []
@@ -75,8 +76,8 @@ export async function fetchPlayerStats(id: string): Promise<StatCategory[]> {
     }))
 }
 
-export async function fetchGameLog(id: string): Promise<GameLog> {
-  const j = await get(`${BASE}/${id}/gamelog`)
+export async function fetchGameLog(id: string, league: LeagueId = getActiveLeague()): Promise<GameLog> {
+  const j = await get(`${athleteBase(league)}/${id}/gamelog`)
   const games: GameLogRow[] = []
   let totals: string[] = []
   for (const type of j.seasonTypes ?? []) {

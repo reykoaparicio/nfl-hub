@@ -271,19 +271,24 @@ export const GRID_LEGENDS: GridLegend[] = RAW
   }))
 
 /** Returns all curated legends/stars who played for BOTH teamA and teamB. */
-export function legendsForPair(teamAId: string, teamBId: string): GridLegend[] {
-  return GRID_LEGENDS.filter((p) => p.teams.includes(teamAId) && p.teams.includes(teamBId))
+export function legendsForPair(
+  teamAId: string,
+  teamBId: string,
+  legends: readonly GridLegend[] = GRID_LEGENDS,
+): GridLegend[] {
+  return legends.filter((p) => p.teams.includes(teamAId) && p.teams.includes(teamBId))
 }
 
 /**
- * Deterministically picks 3 row teams and 3 column teams (6 distinct NFL franchises)
+ * Deterministically picks 3 row teams and 3 column teams (6 distinct franchises/schools)
  * where EVERY one of the 9 intersections has at least 1 known player (and >= 9 unique players total).
- * `difficulty`: 'easy' favors high-connectivity franchises with deep overlap; 'hard' favors trickier pairs.
+ * `difficulty`: 'easy' favors high-connectivity teams with deep overlap; 'hard' favors trickier pairs.
  */
 export function buildTeamGrid(
   allTeams: Team[],
   seed: string,
   difficulty: 'easy' | 'medium' | 'hard' = 'medium',
+  legends: readonly GridLegend[] = GRID_LEGENDS,
 ): { rows: Team[]; cols: Team[] } | null {
   if (allTeams.length < 6) return null
   const rng = createRng(seed)
@@ -291,7 +296,7 @@ export function buildTeamGrid(
   // Precompute pairwise counts for instant lookup
   const pairCounts = new Map<string, number>()
   const teamDegree = new Map<string, number>()
-  for (const p of GRID_LEGENDS) {
+  for (const p of legends) {
     for (const id of p.teams) teamDegree.set(id, (teamDegree.get(id) ?? 0) + 1)
     for (let i = 0; i < p.teams.length; i++) {
       for (let j = i + 1; j < p.teams.length; j++) {
@@ -303,28 +308,31 @@ export function buildTeamGrid(
     }
   }
 
+  const connectedTeams = allTeams.filter((t) => (teamDegree.get(t.id) ?? 0) > 0)
+  const sourceTeams = connectedTeams.length >= 6 ? connectedTeams : allTeams
+
   const minPairCount = difficulty === 'easy' ? 2 : 1
-  const hasOverlap = (a: string, b: string) => (pairCounts.get(`${a}:${b}`) ?? 0) >= minPairCount
+  const hasOverlap = (a: string, b: string, minC: number) => (pairCounts.get(`${a}:${b}`) ?? 0) >= minC
 
   // Narrow pool slightly on Easy (top 18 most-connected teams) and bias Hard toward lower-degree teams
-  const sortedByDegree = [...allTeams].sort(
+  const sortedByDegree = [...sourceTeams].sort(
     (a, b) => (teamDegree.get(b.id) ?? 0) - (teamDegree.get(a.id) ?? 0),
   )
   const pool =
     difficulty === 'easy'
-      ? sortedByDegree.slice(0, 18)
+      ? sortedByDegree.slice(0, Math.min(18, sortedByDegree.length))
       : difficulty === 'hard'
-        ? sortedByDegree.slice(8)
-        : allTeams
+        ? sortedByDegree.slice(Math.min(6, Math.max(0, sortedByDegree.length - 12)))
+        : sortedByDegree
 
-  const checkCandidates = (source: Team[], attempts: number) => {
+  const checkCandidates = (source: Team[], attempts: number, minC: number) => {
     for (let attempt = 0; attempt < attempts; attempt++) {
       const order = seededShuffle(source, rng)
       const rows = order.slice(0, 3)
       const cols: Team[] = []
       for (let i = 3; i < order.length && cols.length < 3; i++) {
         const cand = order[i]
-        if (rows.every((r) => hasOverlap(r.id, cand.id))) {
+        if (rows.every((r) => hasOverlap(r.id, cand.id, minC))) {
           cols.push(cand)
         }
       }
@@ -333,7 +341,7 @@ export function buildTeamGrid(
         let ok = true
         for (const r of rows) {
           for (const c of cols) {
-            const hit = GRID_LEGENDS.find((p) => !used.has(p.id) && p.teams.includes(r.id) && p.teams.includes(c.id))
+            const hit = legends.find((p) => !used.has(p.id) && p.teams.includes(r.id) && p.teams.includes(c.id))
             if (!hit) { ok = false; break }
             used.add(hit.id)
           }
@@ -345,13 +353,19 @@ export function buildTeamGrid(
     return null
   }
 
-  const picked = checkCandidates(pool, 200) ?? checkCandidates(allTeams, 150)
+  const picked =
+    checkCandidates(pool, 260, minPairCount) ??
+    checkCandidates(sortedByDegree, 260, 1) ??
+    checkCandidates(sortedByDegree.slice(0, 14), 300, 1)
   if (picked) return picked
 
-  // Deterministic fallback among high-connectivity franchises
+  // Deterministic fallback among top-connected teams
   const byId = new Map(allTeams.map((t) => [t.id, t]))
-  const fallbackRows = ['17', '25', '23'].map((id) => byId.get(id)).filter((t): t is Team => Boolean(t))
-  const fallbackCols = ['20', '14', '33'].map((id) => byId.get(id)).filter((t): t is Team => Boolean(t))
+  const fallbackIds = legends === GRID_LEGENDS
+    ? { r: ['17', '25', '23'], c: ['20', '14', '33'] }
+    : { r: ['333', '61', '194'], c: ['251', '99', '145'] }
+  const fallbackRows = fallbackIds.r.map((id) => byId.get(id)).filter((t): t is Team => Boolean(t))
+  const fallbackCols = fallbackIds.c.map((id) => byId.get(id)).filter((t): t is Team => Boolean(t))
   if (fallbackRows.length === 3 && fallbackCols.length === 3) {
     return { rows: fallbackRows, cols: fallbackCols }
   }

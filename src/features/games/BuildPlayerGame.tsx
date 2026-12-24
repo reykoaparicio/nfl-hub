@@ -4,8 +4,10 @@ import { fetchLeaders, searchPlayers } from '../../api'
 import { useTeamDirectory } from '../../hooks/useTeamDirectory'
 import { readableColor } from '../../lib/color'
 import { unlockAchievement } from '../../lib/achievements'
+import { useLeague, type LeagueId } from '../../lib/league'
 import { useAuth } from '../auth/authContext'
 import Avatar from '../game/Avatar'
+import { CFB_POWERHOUSE_IDS, getCfbBuildPool } from './cfbData'
 import { copyShareText, todayKey, useGamesStats } from './gameData'
 import { ovrToGrade } from './historicPlayers'
 import { fetchLegendPhotos } from './legendPhotos'
@@ -38,15 +40,15 @@ function shuffle<T>(arr: readonly T[]): T[] {
 const REROLL_LIMIT = 2
 
 /** Builds a weighted 10-player deck (8 picks + 2 rerolls): ~28% historic legends, ~72% active stars. */
-function dealBuildDeck(pos: BuildPosition, traitCount: number): BuildPlayerCandidate[] {
-  const pool = getBuildPool(pos)
+function dealBuildDeck(pos: BuildPosition, traitCount: number, league: LeagueId): BuildPlayerCandidate[] {
+  const pool = league === 'cfb' ? getCfbBuildPool(pos) : getBuildPool(pos)
   const active = shuffle(pool.filter((p) => !p.isHistoric))
   const historic = shuffle(pool.filter((p) => p.isHistoric))
   const deck: BuildPlayerCandidate[] = []
   const total = traitCount + REROLL_LIMIT
 
   for (let i = 0; i < total; i++) {
-    const pickHist = historic.length > 0 && (Math.random() < 0.28 || active.length === 0)
+    const pickHist = historic.length > 0 && (Math.random() < (league === 'cfb' ? 0.42 : 0.28) || active.length === 0)
     const next = pickHist ? historic.shift() : active.shift()
     if (next) deck.push(next)
   }
@@ -154,6 +156,7 @@ function RadarChart({
 }
 
 export default function BuildPlayerGame() {
+  const { league, isCfb } = useLeague()
   const { dir } = useTeamDirectory()
   const { user } = useAuth()
   const { stats, updateStats } = useGamesStats()
@@ -170,12 +173,12 @@ export default function BuildPlayerGame() {
   const [viewingCareer, setViewingCareer] = useState(false)
 
   const leadersQ = useQuery({
-    queryKey: ['nfl-leaders'],
-    queryFn: fetchLeaders,
+    queryKey: ['leaders', league],
+    queryFn: () => fetchLeaders(league),
     staleTime: 300_000,
   })
 
-  // Quick headshot lookup from live NFL leaders
+  // Quick headshot lookup from live leaders
   const leaderPhotos = useMemo(() => {
     const m = new Map<string, string>()
     for (const cat of leadersQ.data ?? []) {
@@ -189,6 +192,7 @@ export default function BuildPlayerGame() {
   const allTeams = useMemo<SimTeam[]>(() => {
     const out: SimTeam[] = []
     for (const info of dir.values()) {
+      if (isCfb && !CFB_POWERHOUSE_IDS.has(info.team.id)) continue
       out.push({
         id: info.team.id,
         abbr: info.team.abbr,
@@ -197,8 +201,15 @@ export default function BuildPlayerGame() {
         color: info.team.color,
       })
     }
-    return out
-  }, [dir])
+    if (out.length >= 6) return out
+    return [...dir.values()].slice(0, 32).map((info) => ({
+      id: info.team.id,
+      abbr: info.team.abbr,
+      name: info.team.name,
+      logo: info.team.logo,
+      color: info.team.color,
+    }))
+  }, [dir, isCfb])
 
   const teamByAbbr = useMemo(() => {
     const m = new Map<string, { logo: string; color: string; name: string }>()
@@ -228,7 +239,7 @@ export default function BuildPlayerGame() {
       await Promise.all(
         remainingActive.map(async (p) => {
           try {
-            const hits = await searchPlayers(p.name)
+            const hits = await searchPlayers(p.name, league)
             const exact = hits.find((h) => h.name.toLowerCase() === p.name.toLowerCase()) ?? hits[0]
             if (exact?.headshot) next[p.name] = exact.headshot
             else needWiki.push({ name: p.name, pos: p.posLabel })
@@ -252,7 +263,7 @@ export default function BuildPlayerGame() {
 
     void loadAll()
     return () => { cancelled = true }
-  }, [deck, leaderPhotos])
+  }, [deck, leaderPhotos, league])
 
   const posMeta = BUILD_POSITIONS.find((p) => p.id === pos) ?? null
   const totalTraits = posMeta?.traits.length ?? 8
@@ -275,7 +286,7 @@ export default function BuildPlayerGame() {
   const startPosition = (nextPos: BuildPosition) => {
     const nextMeta = BUILD_POSITIONS.find((p) => p.id === nextPos)
     setPos(nextPos)
-    setDeck(dealBuildDeck(nextPos, nextMeta?.traits.length ?? 8))
+    setDeck(dealBuildDeck(nextPos, nextMeta?.traits.length ?? 8, league))
     setDeckIdx(0)
     setRerollsLeft(REROLL_LIMIT)
     setLocked({})
@@ -324,7 +335,7 @@ export default function BuildPlayerGame() {
   const handleShare = async () => {
     if (!posMeta || !overallGrade || avgOvr == null) return
     const archetype = getArchetype(posMeta.id, filledScores)
-    const title = customName.trim() || `My Built NFL ${posMeta.title}`
+    const title = customName.trim() || `My Built ${isCfb ? 'CFB' : 'NFL'} ${posMeta.title}`
     const lines = posMeta.traits.map((t) => {
       const item = locked[t.key]
       const g = item ? ovrToGrade(item.score).grade : '—'
@@ -344,9 +355,15 @@ export default function BuildPlayerGame() {
     return (
       <div className="card diff-gate">
         <div className="diff-head">
-          <span className="games-eyebrow">BUILD YOUR ULTIMATE NFL PLAYER</span>
+          <span className="games-eyebrow">
+            {isCfb ? 'BUILD YOUR ULTIMATE CFB STAR' : 'BUILD YOUR ULTIMATE NFL PLAYER'}
+          </span>
           <h2>Pick a Position to Build</h2>
-          <p>Roll 8 random NFL stars &amp; legends and assign each one to an attribute to forge a 99-OVR monster.</p>
+          <p>
+            {isCfb
+              ? 'Roll 8 random college stars & Heisman legends and assign each one to an attribute to forge a 99-OVR monster.'
+              : 'Roll 8 random NFL stars & legends and assign each one to an attribute to forge a 99-OVR monster.'}
+          </p>
         </div>
 
         <div className="bp-pos-grid">
@@ -465,7 +482,9 @@ export default function BuildPlayerGame() {
                 <div className="bp-rev-top">
                   <span className="bp-round-pill">ROUND {filledCount + 1} OF {totalTraits}</span>
                   <span className={`dc-era-tag ${currentPlayer.isHistoric ? 'hist' : 'act'}`}>
-                    {currentPlayer.isHistoric ? 'HISTORIC LEGEND' : 'ACTIVE STAR'}
+                    {currentPlayer.isHistoric
+                      ? (isCfb ? 'CFB LEGEND' : 'HISTORIC LEGEND')
+                      : (isCfb ? 'COLLEGE STAR' : 'ACTIVE STAR')}
                   </span>
                 </div>
 
@@ -518,7 +537,7 @@ export default function BuildPlayerGame() {
             >
               <div className="bp-final-head">
                 <div>
-                  <span className="wl-eyebrow">YOUR CUSTOM NFL {posMeta.title.toUpperCase()}</span>
+                  <span className="wl-eyebrow">YOUR CUSTOM {isCfb ? 'CFB' : 'NFL'} {posMeta.title.toUpperCase()}</span>
                   <input
                     type="text"
                     className="bp-name-input"
@@ -541,7 +560,9 @@ export default function BuildPlayerGame() {
               <RadarChart traits={posMeta.traits} values={traitValues} accent={posMeta.accent} />
 
               <p className="bp-ready-note">
-                Ready for kickoff? Pick your NFL team, make key in-season calls, and compete for the Greatest Season Ever.
+                {isCfb
+                  ? 'Ready for kickoff? Commit to a CFB powerhouse, make key in-season calls, and chase the Heisman & Greatest Season Ever.'
+                  : 'Ready for kickoff? Pick your NFL team, make key in-season calls, and compete for the Greatest Season Ever.'}
               </p>
 
               <div className="wheel-done-btns">

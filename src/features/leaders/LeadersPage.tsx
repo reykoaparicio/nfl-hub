@@ -7,6 +7,7 @@ import Tabs from '../../components/Tabs'
 import { useTeamDirectory, type TeamInfo } from '../../hooks/useTeamDirectory'
 import { readableColor } from '../../lib/color'
 import { unlockAchievement } from '../../lib/achievements'
+import { useLeague } from '../../lib/league'
 import { useAuth } from '../auth/authContext'
 import Avatar from '../game/Avatar'
 import { usePlayer } from '../player/usePlayer'
@@ -537,14 +538,15 @@ function LeaderCard({
 }
 
 export default function LeadersPage() {
+  const { league, isCfb } = useLeague()
   const [group, setGroup] = useState<Group>('all')
   const [search, setSearch] = useState('')
   const [diffPair, setDiffPair] = useState<{ idA: string; idB: string; title: string } | null>(null)
   const { user } = useAuth()
   const { dir } = useTeamDirectory()
   const query = useQuery({
-    queryKey: ['nfl-leaders'],
-    queryFn: fetchLeaders,
+    queryKey: ['leaders', league],
+    queryFn: () => fetchLeaders(league),
     staleTime: 300_000,
   })
 
@@ -559,8 +561,12 @@ export default function LeadersPage() {
     <div className="ldr-page">
       <div className="bk-header">
         <div>
-          <h1>MVP Race &amp; League Leaders</h1>
-          <p className="bk-sub">Live MVP frontrunners, statistical crowns, tight races, and Top 25 NFL leaderboards.</p>
+          <h1>{isCfb ? 'Heisman Race & CFB Leaders' : 'MVP Race & League Leaders'}</h1>
+          <p className="bk-sub">
+            {isCfb
+              ? 'Live Heisman frontrunners, FBS stat crowns, tight races, and Top 25 college leaderboards.'
+              : 'Live MVP frontrunners, statistical crowns, tight races, and Top 25 NFL leaderboards.'}
+          </p>
         </div>
       </div>
 
@@ -602,7 +608,7 @@ export default function LeadersPage() {
                     className="ldr-search"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Filter player or team (e.g. DET, Burrow)…"
+                    placeholder={isCfb ? 'Filter player or school (e.g. UGA, OSU)…' : 'Filter player or team (e.g. DET, Burrow)…'}
                     aria-label="Filter league leaders by player or team"
                   />
                   {search && (

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { readableColor } from '../../lib/color'
 import { exportSeasonSlabPng } from '../../lib/exportCard'
 import { unlockAchievement } from '../../lib/achievements'
+import { useLeague } from '../../lib/league'
 import { useAuth } from '../auth/authContext'
 import type { BuildPositionMeta } from './buildPlayerData'
 import {
@@ -31,11 +32,18 @@ interface Props {
   onNewPlayer: () => void
 }
 
-const PLAYOFF_STAGES: { key: 'WC' | 'DIV' | 'CONF' | 'SB'; name: string }[] = [
+const NFL_PLAYOFF_STAGES: { key: 'WC' | 'DIV' | 'CONF' | 'SB'; name: string }[] = [
   { key: 'WC', name: 'Wild Card' },
   { key: 'DIV', name: 'Divisional' },
   { key: 'CONF', name: 'Conf. Champ' },
   { key: 'SB', name: 'Super Bowl' },
+]
+
+const CFB_PLAYOFF_STAGES: { key: 'WC' | 'DIV' | 'CONF' | 'SB'; name: string }[] = [
+  { key: 'WC', name: 'First Round' },
+  { key: 'DIV', name: 'Quarterfinals' },
+  { key: 'CONF', name: 'Semifinals' },
+  { key: 'SB', name: 'National Title' },
 ]
 
 export default function PlayerCareerSim({
@@ -47,11 +55,13 @@ export default function PlayerCareerSim({
   onBackToCard,
   onNewPlayer,
 }: Props) {
+  const { league, isCfb } = useLeague()
   const { user } = useAuth()
   const { stats, updateStats } = useGamesStats()
   const [sim, setSim] = useState<SingleSeasonState>(() =>
-    initSingleSeason(posMeta.id, playerName, posMeta.traits, baseAttrs, sourcePlayers, allTeams),
+    initSingleSeason(posMeta.id, playerName, posMeta.traits, baseAttrs, sourcePlayers, allTeams, league),
   )
+  const playoffStages = isCfb ? CFB_PLAYOFF_STAGES : NFL_PLAYOFF_STAGES
   const [showLog, setShowLog] = useState(false)
   const [showAllBest, setShowAllBest] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -107,7 +117,7 @@ export default function PlayerCareerSim({
       patch.buildRings = stats.buildRings + 1
       unlockAchievement(user?.uid, 'build_champ')
     }
-    if (finalEval.awards.some((a) => /MVP|Player of the Year/i.test(a.label))) {
+    if (finalEval.awards.some((a) => /MVP|Heisman|Player of the Year|Biletnikoff|Doak Walker|Nagurski/i.test(a.label))) {
       unlockAchievement(user?.uid, 'build_mvp')
     }
     if (finalEval.awards.some((a) => a.category === 'milestone')) {
@@ -153,7 +163,7 @@ export default function PlayerCareerSim({
     setShowAllBest(false)
     setActiveTraitIdx(null)
     setCopied(false)
-    setSim(initSingleSeason(posMeta.id, playerName, posMeta.traits, baseAttrs, sourcePlayers, allTeams))
+    setSim(initSingleSeason(posMeta.id, playerName, posMeta.traits, baseAttrs, sourcePlayers, allTeams, league))
   }
 
   const handleDownloadSlab = () => {
@@ -162,7 +172,7 @@ export default function PlayerCareerSim({
       playerName: sim.playerName,
       posTitle: posMeta.title,
       posId: posMeta.id,
-      teamName: sim.team?.name ?? 'NFL',
+      teamName: sim.team?.name ?? (isCfb ? 'CFB' : 'NFL'),
       teamAbbr: sim.team?.abbr ?? posMeta.id,
       teamColor: teamAccent,
       record: `${sim.regWins}-${sim.regLosses}`,
@@ -191,8 +201,8 @@ export default function PlayerCareerSim({
     const statStr = statBoxes.map((b) => `${b.label}: ${b.value}`).join(' · ')
     const awardStr = finalEval.awards.map((a) => a.label).join(', ')
     const text = [
-      `${sim.playerName} (${posMeta.id} · ${sim.ovr.toFixed(1)} OVR) — ${sim.team?.name ?? 'NFL'}`,
-      `This Season: #${finalEval.ranking.nflSeasonRank} NFL ${posMeta.id} · All-Time Rank: #${finalEval.ranking.allTimeRank} (Score ${finalEval.ranking.score})`,
+      `${sim.playerName} (${posMeta.id} · ${sim.ovr.toFixed(1)} OVR) — ${sim.team?.name ?? (isCfb ? 'CFB' : 'NFL')}`,
+      `This Season: #${finalEval.ranking.nflSeasonRank} ${isCfb ? 'CFB' : 'NFL'} ${posMeta.id} · All-Time Rank: #${finalEval.ranking.allTimeRank} (Score ${finalEval.ranking.score})`,
       `Record: ${sim.regWins}–${sim.regLosses} · ${sim.playoffFinish}`,
       statStr,
       awardStr ? `Accomplishments: ${awardStr}` : '',
@@ -215,7 +225,7 @@ export default function PlayerCareerSim({
   const statusTag =
     sim.phase === 'week6_adjust' ? 'WEEK 6 · STRATEGY DECISION'
       : sim.phase === 'week12_primetime' ? 'WEEK 12 · SUNDAY NIGHT FOOTBALL'
-        : sim.phase === 'playoff_live' && po ? `NFL PLAYOFFS · ${po.stageTitle}`
+        : sim.phase === 'playoff_live' && po ? `${isCfb ? 'CFP PLAYOFFS' : 'NFL PLAYOFFS'} · ${po.stageTitle}`
           : done ? 'SEASON FINAL'
             : `WEEK ${Math.min(17, regGames.length + 1)} OF 17`
 
@@ -308,23 +318,23 @@ export default function PlayerCareerSim({
     ? !po.won || po.stage === 'SB'
       ? 'See Final Season & Best Season Rank →'
       : po.stage === 'WC'
-        ? 'Advance to Divisional Round →'
+        ? (isCfb ? 'Advance to CFP Quarterfinal →' : 'Advance to Divisional Round →')
         : po.stage === 'DIV'
-          ? 'Advance to Conf. Championship →'
-          : 'Play the Super Bowl →'
+          ? (isCfb ? 'Advance to CFP Semifinal →' : 'Advance to Conf. Championship →')
+          : (isCfb ? 'Play the National Championship →' : 'Play the Super Bowl →')
     : ''
 
   const renderPlayoffBracket = () => (
     <div className="card sim-section">
       <div className="sim-sec-head">
-        <h3 className="sim-h">NFL Playoffs</h3>
+        <h3 className="sim-h">{isCfb ? 'College Football Playoff' : 'NFL Playoffs'}</h3>
         <small className="sim-po-summary">
           {sim.seed ? `#${sim.seed} Seed · ` : ''}
           {sim.playoffWins}–{sim.playoffLosses} Postseason
         </small>
       </div>
       <div className="sim-po-track">
-        {PLAYOFF_STAGES.map((st) => {
+        {playoffStages.map((st) => {
           const g = playoffByLabel.get(st.key)
           const isCurrent = Boolean(po && po.stage === st.key && !po.finished)
           const isBye = st.key === 'WC' && sim.seed === 1 && !g && !isCurrent
@@ -427,7 +437,7 @@ export default function PlayerCareerSim({
             {done && finalEval && (
               <span className="cs-live-rank">
                 <b className="num">#{finalEval.ranking.nflSeasonRank}</b>
-                <small>NFL {posMeta.id}</small>
+                <small>{isCfb ? 'CFB' : 'NFL'} {posMeta.id}</small>
               </span>
             )}
             <span className={`grade-chip grade-${grade.tier}`}>
@@ -709,7 +719,9 @@ export default function PlayerCareerSim({
                 <div className="bs-po-fin-txt">
                   <b>
                     {po.won
-                      ? (po.stage === 'SB' ? `🏆 SUPER BOWL CHAMPIONS! (${poUsLive}–${poOppLive})` : `VICTORY! ${sim.team?.abbr} wins ${poUsLive}–${poOppLive}`)
+                      ? (po.stage === 'SB'
+                        ? (isCfb ? `🏆 NATIONAL CHAMPIONS! (${poUsLive}–${poOppLive})` : `🏆 SUPER BOWL CHAMPIONS! (${poUsLive}–${poOppLive})`)
+                        : `VICTORY! ${sim.team?.abbr} wins ${poUsLive}–${poOppLive}`)
                       : `ELIMINATED · ${po.opponent.abbr} wins ${poOppLive}–${poUsLive}`}
                   </b>
                   <span className="num">{sim.playerName}: {po.playerLine}</span>
@@ -781,12 +793,12 @@ export default function PlayerCareerSim({
                 <div className="bs-slab-header">
                   <div className="bs-slab-cert">
                     <span className="bs-slab-serial">
-                      CANTON ARCHIVES · EDITION 1/1
+                      {isCfb ? 'COLLEGE HALL ARCHIVES · EDITION 1/1' : 'CANTON ARCHIVES · EDITION 1/1'}
                       {isNewBest && <em> ★ NEW PB</em>}
                     </span>
                     <h3>{sim.playerName}</h3>
                     <small>
-                      {sim.team?.name ?? 'NFL'} ({sim.regWins}–{sim.regLosses}) · {finalEval.ranking.tierLabel}
+                      {sim.team?.name ?? (isCfb ? 'CFB' : 'NFL')} ({sim.regWins}–{sim.regLosses}) · {finalEval.ranking.tierLabel}
                     </small>
                   </div>
 
@@ -807,7 +819,7 @@ export default function PlayerCareerSim({
                     </svg>
                     <div className="bs-wing-val">
                       <b className="num">#{finalEval.ranking.nflSeasonRank}</b>
-                      <small>NFL {posMeta.id} YR</small>
+                      <small>{isCfb ? 'CFB' : 'NFL'} {posMeta.id} YR</small>
                     </div>
                   </div>
 
@@ -992,7 +1004,7 @@ export default function PlayerCareerSim({
                             <span className="bs-you">YOU</span>
                           </b>
                           <small>
-                            THIS YR · {sim.team?.abbr ?? 'NFL'} · #{finalEval.ranking.nflSeasonRank} NFL {posMeta.id} ({sim.regWins}–{sim.regLosses})
+                            THIS YR · {sim.team?.abbr ?? (isCfb ? 'CFB' : 'NFL')} · #{finalEval.ranking.nflSeasonRank} {isCfb ? 'CFB' : 'NFL'} {posMeta.id} ({sim.regWins}–{sim.regLosses})
                           </small>
                         </div>
                         <span className="bs-br-score num">{finalEval.ranking.score}</span>

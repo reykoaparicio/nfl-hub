@@ -4,11 +4,13 @@ import { fetchPlayer, fetchPlayerStats, searchPlayers, type Team } from '../../a
 import { useTeamDirectory } from '../../hooks/useTeamDirectory'
 import { readableColor } from '../../lib/color'
 import { unlockAchievement } from '../../lib/achievements'
+import { useLeague, type LeagueId } from '../../lib/league'
 import { useAuth } from '../auth/authContext'
 import Avatar from '../game/Avatar'
+import { CFB_TRANSFER_LEGENDS } from './cfbData'
 import { DIFFICULTY_LABEL, copyShareText, todayKey, useGamesStats, type Difficulty } from './gameData'
 import DifficultySelector, { type DifficultyOption } from './DifficultySelector'
-import { GRID_LEGENDS, buildTeamGrid, legendsForPair } from './gridPlayers'
+import { GRID_LEGENDS, buildTeamGrid, legendsForPair, type GridLegend } from './gridPlayers'
 import { fetchLegendPhotos } from './legendPhotos'
 
 const GRID_DIFF_OPTIONS: DifficultyOption[] = [
@@ -32,6 +34,30 @@ const GRID_DIFF_OPTIONS: DifficultyOption[] = [
     sub: 'Hall of Fame',
     headline: 'Sudden Death',
     bullets: ['1 wrong guess ends the grid', 'Tougher franchise pairings', 'Zero hints allowed'],
+  },
+]
+
+const CFB_GRID_DIFF_OPTIONS: DifficultyOption[] = [
+  {
+    id: 'easy',
+    label: 'Easy',
+    sub: 'Freshman Tier',
+    headline: '10 Guesses',
+    bullets: ['1 extra mulligan', 'Top powerhouse portal hubs', 'Square hint button unlocked'],
+  },
+  {
+    id: 'medium',
+    label: 'Medium',
+    sub: 'All-Conf Tier',
+    headline: '9 Guesses',
+    bullets: ['Classic 9-for-9 grid rules', 'Major FBS transfer portal programs', 'Active players & college legends'],
+  },
+  {
+    id: 'hard',
+    label: 'Hard',
+    sub: 'Heisman Tier',
+    headline: 'Sudden Death',
+    bullets: ['1 wrong guess ends the grid', 'Tougher school pairings', 'Zero hints allowed'],
   },
 ]
 
@@ -69,6 +95,8 @@ function normalizeName(s: string): string {
 }
 
 function TeamPairPicker({
+  league,
+  legends,
   rowTeam,
   colTeam,
   usedNames,
@@ -76,6 +104,8 @@ function TeamPairPicker({
   onPick,
   onClose,
 }: {
+  league: LeagueId
+  legends: readonly GridLegend[]
   rowTeam: Team
   colTeam: Team
   usedNames: Set<string>
@@ -83,6 +113,7 @@ function TeamPairPicker({
   onPick: (res: { ok: true; answer: GridAnswer } | { ok: false; reason: string }) => void
   onClose: () => void
 }) {
+  const isCfb = league === 'cfb'
   const [q, setQ] = useState('')
   const [checking, setChecking] = useState(false)
   const [showHint, setShowHint] = useState(false)
@@ -91,13 +122,13 @@ function TeamPairPicker({
   const debounced = useDebounced(q.trim(), 200)
 
   const hintCandidate = useMemo(() => {
-    const cands = legendsForPair(rowTeam.id, colTeam.id)
+    const cands = legendsForPair(rowTeam.id, colTeam.id, legends)
     return cands.find((c) => !usedNames.has(normalizeName(c.name))) ?? cands[0]
-  }, [rowTeam.id, colTeam.id, usedNames])
+  }, [rowTeam.id, colTeam.id, legends, usedNames])
 
   const searchQ = useQuery({
-    queryKey: ['grid-team-search', debounced],
-    queryFn: () => searchPlayers(debounced),
+    queryKey: ['grid-team-search', league, debounced],
+    queryFn: () => searchPlayers(debounced, league),
     enabled: debounced.length >= 2,
     staleTime: 60_000,
   })
@@ -121,11 +152,11 @@ function TeamPairPicker({
     // 1. Live ESPN active players first (they carry headshots + live ESPN IDs)
     for (const p of searchQ.data ?? []) {
       const norm = normalizeName(p.name)
-      const legend = GRID_LEGENDS.find((l) => normalizeName(l.name) === norm)
+      const legend = legends.find((l) => normalizeName(l.name) === norm)
       const opt: SearchOption = {
         id: p.id,
         name: p.name,
-        pos: p.position || legend?.pos || 'NFL',
+        pos: p.position || legend?.pos || (isCfb ? 'CFB' : 'NFL'),
         sub: [p.position, p.teamAbbr || 'Active'].filter(Boolean).join(' · '),
         headshot: p.headshot,
         legendTeams: legend?.teams,
@@ -136,7 +167,7 @@ function TeamPairPicker({
     }
 
     // 2. Curated all-time legends & multi-team players (covers retired legends too)
-    for (const l of GRID_LEGENDS) {
+    for (const l of legends) {
       if (!l.name.toLowerCase().includes(term)) continue
       const norm = normalizeName(l.name)
       if (byNorm.has(norm)) continue
@@ -144,7 +175,7 @@ function TeamPairPicker({
         id: l.id,
         name: l.name,
         pos: l.pos,
-        sub: `${l.pos} · NFL Career`,
+        sub: `${l.pos} · ${isCfb ? 'CFB Transfer' : 'NFL Career'}`,
         legendTeams: l.teams,
       }
       byNorm.set(norm, opt)
@@ -153,7 +184,7 @@ function TeamPairPicker({
     }
 
     return out.slice(0, 10)
-  }, [q, searchQ.data])
+  }, [q, searchQ.data, legends, isCfb])
 
   const verify = async (opt: SearchOption) => {
     if (checking) return
@@ -187,8 +218,8 @@ function TeamPairPicker({
       setChecking(true)
       try {
         const [profile, stats] = await Promise.all([
-          fetchPlayer(opt.espnId).catch(() => null),
-          fetchPlayerStats(opt.espnId).catch(() => []),
+          fetchPlayer(opt.espnId, league).catch(() => null),
+          fetchPlayerStats(opt.espnId, league).catch(() => []),
         ])
         const teamIds = new Set<string>(opt.legendTeams ?? [])
         if (profile?.team?.id) teamIds.add(String(profile.team.id))
@@ -216,7 +247,7 @@ function TeamPairPicker({
           : !playedRow
             ? rowTeam.name
             : colTeam.name
-        onPick({ ok: false, reason: `${opt.name} has no recorded NFL games with ${missing}.` })
+        onPick({ ok: false, reason: `${opt.name} has no recorded ${isCfb ? 'CFB' : 'NFL'} games with ${missing}.` })
         return
       } finally {
         setChecking(false)
@@ -272,7 +303,7 @@ function TeamPairPicker({
           ref={inputRef}
           value={q}
           onChange={(e) => { setQ(e.target.value); setErr(null) }}
-          placeholder={checking ? 'Checking NFL career history…' : 'Search any active NFL player or legend…'}
+          placeholder={checking ? `Checking ${isCfb ? 'CFB' : 'NFL'} career history…` : `Search any active ${isCfb ? 'CFB' : 'NFL'} player or legend…`}
           disabled={checking}
         />
 
@@ -280,9 +311,9 @@ function TeamPairPicker({
 
         <div className="palette-results">
           {debounced.length < 2 && (
-            <p className="hint">Name any current player or all-time legend who suited up for both {rowTeam.abbr} and {colTeam.abbr}.</p>
+            <p className="hint">Name any current player or legend who suited up for both {rowTeam.abbr} and {colTeam.abbr}.</p>
           )}
-          {searchQ.isFetching && options.length === 0 && <p className="hint">Searching NFL players…</p>}
+          {searchQ.isFetching && options.length === 0 && <p className="hint">Searching {isCfb ? 'CFB' : 'NFL'} players…</p>}
           {!searchQ.isFetching && debounced.length >= 2 && options.length === 0 && (
             <p className="hint">No matching players found.</p>
           )}
@@ -310,9 +341,11 @@ function TeamPairPicker({
 }
 
 export default function NflGridGame() {
+  const { league, isCfb } = useLeague()
   const { dir } = useTeamDirectory()
   const { user } = useAuth()
   const { stats, updateStats } = useGamesStats()
+  const legends = isCfb ? CFB_TRANSFER_LEGENDS : GRID_LEGENDS
   const [difficulty, setDifficulty] = useState<Difficulty | null>(null)
   const [mode, setMode] = useState<'daily' | 'endless'>('daily')
   const [seedNonce, setSeedNonce] = useState(0)
@@ -331,8 +364,8 @@ export default function NflGridGame() {
   )
 
   const activeDiff: Difficulty = difficulty ?? 'medium'
-  const seed = mode === 'daily' ? `nflgrid-teams-${today}-${activeDiff}` : `nflgrid-teams-free-${activeDiff}-${seedNonce}`
-  const grid = useMemo(() => buildTeamGrid(allTeams, seed, activeDiff), [allTeams, seed, activeDiff])
+  const seed = mode === 'daily' ? `${league}grid-teams-${today}-${activeDiff}` : `${league}grid-teams-free-${activeDiff}-${seedNonce}`
+  const grid = useMemo(() => buildTeamGrid(allTeams, seed, activeDiff, legends), [allTeams, seed, activeDiff, legends])
 
   const solvedCount = Object.values(cells).filter((c) => !c.revealed).length
   const suddenDeathOut = activeDiff === 'hard' && missedOnce
@@ -374,7 +407,7 @@ export default function NflGridGame() {
       grid.cols.forEach((ct, c) => {
         const key = `${r}-${c}`
         if (next[key]) return
-        const candidates = legendsForPair(rt.id, ct.id)
+        const candidates = legendsForPair(rt.id, ct.id, legends)
         const pick = candidates.find((p) => !taken.has(normalizeName(p.name))) ?? candidates[0]
         if (pick) {
           taken.add(normalizeName(pick.name))
@@ -450,8 +483,8 @@ export default function NflGridGame() {
         .join(''),
     )
     const header = mode === 'daily'
-      ? `NFL Team Grid 3×3 (${DIFFICULTY_LABEL[activeDiff]}) · ${today}`
-      : `NFL Team Grid 3×3 (${DIFFICULTY_LABEL[activeDiff]})`
+      ? `${isCfb ? 'CFB Transfer Grid 3×3' : 'NFL Team Grid 3×3'} (${DIFFICULTY_LABEL[activeDiff]}) · ${today}`
+      : `${isCfb ? 'CFB Transfer Grid 3×3' : 'NFL Team Grid 3×3'} (${DIFFICULTY_LABEL[activeDiff]})`
     const ok = await copyShareText(`${header}\nScore: ${solvedCount}/9\n${lines.join('\n')}`)
     if (ok) {
       setCopied(true)
@@ -462,15 +495,19 @@ export default function NflGridGame() {
   if (!difficulty) {
     return (
       <DifficultySelector
-        title="NFL Grid 3×3"
-        subtitle="Name an active NFL player or legend who played for both the row and column teams."
-        options={GRID_DIFF_OPTIONS}
+        title={isCfb ? 'CFB Transfer Grid 3×3' : 'NFL Grid 3×3'}
+        subtitle={
+          isCfb
+            ? 'Name a transfer portal star or college legend who played for both the row and column schools.'
+            : 'Name an active NFL player or legend who played for both the row and column teams.'
+        }
+        options={isCfb ? CFB_GRID_DIFF_OPTIONS : GRID_DIFF_OPTIONS}
         onSelect={startWithDifficulty}
       />
     )
   }
 
-  if (!grid) return <p className="msg">Loading NFL teams…</p>
+  if (!grid) return <p className="msg">Loading {isCfb ? 'CFB schools' : 'NFL teams'}…</p>
 
   const activeCoords = activeKey ? activeKey.split('-').map(Number) : null
   const activeRowTeam = activeCoords ? grid.rows[activeCoords[0]] : null
@@ -523,7 +560,7 @@ export default function NflGridGame() {
       <div className="card grid3-wrap">
         <div className="grid3">
           <div className="grid3-corner">
-            <span>NFL</span>
+            <span>{isCfb ? 'CFB' : 'NFL'}</span>
             <b>GRID</b>
           </div>
 
@@ -590,6 +627,8 @@ export default function NflGridGame() {
 
       {activeKey && activeRowTeam && activeColTeam && !finished && (
         <TeamPairPicker
+          league={league}
+          legends={legends}
           rowTeam={activeRowTeam}
           colTeam={activeColTeam}
           usedNames={usedNames}

@@ -1,11 +1,16 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { SITE, get } from './client.ts'
+import { getActiveLeague, type LeagueId } from '../lib/league.ts'
+import { get, siteBase } from './client.ts'
 import type { NewsItem } from './types.ts'
 
-export async function fetchNews(teamId?: string, limit?: number): Promise<NewsItem[]> {
+export async function fetchNews(
+  teamId?: string,
+  limit?: number,
+  league: LeagueId = getActiveLeague(),
+): Promise<NewsItem[]> {
   const n = limit ?? (teamId ? 25 : 50)
   const qs = teamId ? `?team=${teamId}&limit=${n}` : `?limit=${n}`
-  const j = await get(`${SITE}/news${qs}`)
+  const j = await get(`${siteBase(league)}/news${qs}`)
   return (j.articles ?? []).map((a: any) => {
     const cats: any[] = a.categories ?? []
     const athleteIds = cats

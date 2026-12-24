@@ -6,13 +6,15 @@ import Tabs from '../../components/Tabs'
 import { readableColor } from '../../lib/color'
 import { exportComparePng } from '../../lib/exportCard'
 import { unlockAchievement } from '../../lib/achievements'
+import { useLeague } from '../../lib/league'
 import { useAuth } from '../auth/authContext'
 import { usePlayer } from '../player/usePlayer'
 import { useScoreboard } from '../scores/useScoreboard'
 import TeamCompare from './TeamCompare'
 
 const LOWER_IS_BETTER = new Set(['INT', 'FUM', 'SACKED'])
-const QUICK_STARS = ['Josh Allen', 'Lamar Jackson', 'Brock Purdy', 'Patrick Mahomes', 'Justin Jefferson', 'Saquon Barkley']
+const QUICK_STARS_NFL = ['Josh Allen', 'Lamar Jackson', 'Brock Purdy', 'Patrick Mahomes', 'Justin Jefferson', 'Saquon Barkley']
+const QUICK_STARS_CFB = ['Arch Manning', 'Jeremiah Smith', 'Ryan Williams', 'Drew Allar', 'Garrett Nussmeier', 'Caleb Downs']
 
 function useDebounced(value: string, ms: number): string {
   const [v, setV] = useState(value)
@@ -215,14 +217,16 @@ function PlayerPickerCard({
   otherId: string
   onSelect: (id: string) => void
 }) {
+  const { league, isCfb } = useLeague()
   const [query, setQuery] = useState('')
   const debounced = useDebounced(query.trim(), 200)
   const searchQ = useQuery({
-    queryKey: ['search-players', debounced],
-    queryFn: () => searchPlayers(debounced),
+    queryKey: ['search-players', league, debounced],
+    queryFn: () => searchPlayers(debounced, league),
     enabled: debounced.length >= 2,
     staleTime: 60_000,
   })
+  const quickStars = isCfb ? QUICK_STARS_CFB : QUICK_STARS_NFL
 
   return (
     <div className="card cmp-slot picker">
@@ -233,7 +237,7 @@ function PlayerPickerCard({
           className="prof-search cmp-input"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search any NFL player…"
+          placeholder={isCfb ? 'Search any CFB player…' : 'Search any NFL player…'}
         />
       </label>
 
@@ -241,7 +245,7 @@ function PlayerPickerCard({
         <div className="cmp-quick">
           <small>Quick search</small>
           <div className="cmp-quick-chips">
-            {QUICK_STARS.map((name) => (
+            {quickStars.map((name) => (
               <button key={name} type="button" className="cmp-qchip" onClick={() => setQuery(name)}>
                 {name}
               </button>

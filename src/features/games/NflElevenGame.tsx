@@ -4,8 +4,10 @@ import { fetchLeaders, fetchRoster, type RosterPlayer, type Team } from '../../a
 import { useTeamDirectory } from '../../hooks/useTeamDirectory'
 import { readableColor } from '../../lib/color'
 import { unlockAchievement } from '../../lib/achievements'
+import { useLeague } from '../../lib/league'
 import { useAuth } from '../auth/authContext'
 import Avatar from '../game/Avatar'
+import { CFB_HISTORIC_PLAYERS, CFB_POWERHOUSE_IDS, CFB_TRANSFER_LEGENDS } from './cfbData'
 import {
   ROLE_HINT,
   copyShareText,
@@ -208,13 +210,17 @@ function SlotReel({
 }
 
 export default function NflElevenGame() {
+  const { league, isCfb } = useLeague()
   const { dir } = useTeamDirectory()
   const { user } = useAuth()
   const { stats, updateStats } = useGamesStats()
 
+  const historicPool = isCfb ? CFB_HISTORIC_PLAYERS : HISTORIC_PLAYERS
+  const legendsPool = isCfb ? CFB_TRANSFER_LEGENDS : GRID_LEGENDS
+
   const leadersQ = useQuery({
-    queryKey: ['nfl-leaders'],
-    queryFn: fetchLeaders,
+    queryKey: ['leaders', league],
+    queryFn: () => fetchLeaders(league),
     staleTime: 300_000,
   })
 
@@ -233,14 +239,17 @@ export default function NflElevenGame() {
 
   const starNames = useMemo(() => {
     const s = new Set<string>()
-    for (const l of GRID_LEGENDS) s.add(normalizeName(l.name))
+    for (const l of legendsPool) s.add(normalizeName(l.name))
     return s
-  }, [])
+  }, [legendsPool])
 
-  const allTeams = useMemo(
-    () => [...dir.values()].map((x) => x.team).sort((a, b) => a.id.localeCompare(b.id)),
-    [dir],
-  )
+  const allTeams = useMemo(() => {
+    const all = [...dir.values()].map((x) => x.team)
+    if (!isCfb) return all.sort((a, b) => a.id.localeCompare(b.id))
+    const powerhouses = all.filter((t) => CFB_POWERHOUSE_IDS.has(t.id))
+    const base = powerhouses.length >= 16 ? powerhouses : all.slice(0, 32)
+    return base.sort((a, b) => a.id.localeCompare(b.id))
+  }, [dir, isCfb])
 
   const [strip, setStrip] = useState<Team[]>([])
   const [offsetY, setOffsetY] = useState(CENTER_OFFSET - ITEM_H)
@@ -319,8 +328,8 @@ export default function NflElevenGame() {
     setChoices([])
 
     try {
-      const roster = await fetchRoster(landedTeam.id).catch(() => undefined)
-      const histByNorm = new Map(HISTORIC_PLAYERS.map((h) => [normalizeName(h.name), h]))
+      const roster = await fetchRoster(landedTeam.id, league).catch(() => undefined)
+      const histByNorm = new Map(historicPool.map((h) => [normalizeName(h.name), h]))
 
       const activeMatches = flattenRoster(roster)
         .filter((p) => matchesRole(p.position, slot.role) && !usedNames.has(normalizeName(p.name)))
@@ -347,8 +356,8 @@ export default function NflElevenGame() {
 
       const activeNorms = new Set(activeMatches.map((a) => normalizeName(a.name)))
 
-      // Historic Legends who played this position for this franchise
-      const historicMatches = HISTORIC_PLAYERS
+      // Historic Legends who played this position for this franchise/school
+      const historicMatches = historicPool
         .filter(
           (h) =>
             h.teams.includes(landedTeam.id) &&
@@ -368,8 +377,8 @@ export default function NflElevenGame() {
 
       const seenNorms = new Set([...activeNorms, ...historicMatches.map((h) => normalizeName(h.name))])
 
-      // Additional multi-team franchise veterans from GRID_LEGENDS (skip players lacking public portraits)
-      const extraHistoric = GRID_LEGENDS
+      // Additional multi-team franchise veterans / transfer stars
+      const extraHistoric = legendsPool
         .filter(
           (l) =>
             l.name !== 'Corey Dillon' &&
@@ -385,7 +394,7 @@ export default function NflElevenGame() {
             name: l.name,
             pos: l.pos,
             jersey: '',
-            meta: `${landedTeam.abbr} Franchise Alumnus`,
+            meta: `${landedTeam.abbr} ${isCfb ? 'Program Alumnus' : 'Franchise Alumnus'}`,
             isHistoric: true,
             gradeInfo: ovrToGrade(ovr),
           }
@@ -473,7 +482,7 @@ export default function NflElevenGame() {
       return `${s.label.padEnd(3)} · ${p ? `[${p.player.gradeInfo.grade}] ${p.player.name} (${p.team.abbr})` : '—'}`
     })
     const summary = teamGrade ? `Team Grade: ${teamGrade.grade} (${avgOvr!.toFixed(1)} OVR)` : ''
-    const ok = await copyShareText(`My NFL Starting 11 (Slot Draft)\n${summary}\n${lines.join('\n')}`)
+    const ok = await copyShareText(`My ${isCfb ? 'CFB' : 'NFL'} Starting 11 (Slot Draft)\n${summary}\n${lines.join('\n')}`)
     if (ok) {
       setCopied(true)
       window.setTimeout(() => setCopied(false), 2000)
@@ -502,7 +511,7 @@ export default function NflElevenGame() {
     [lineup],
   )
 
-  if (allTeams.length < 6) return <p className="msg">Loading NFL teams…</p>
+  if (allTeams.length < 6) return <p className="msg">Loading {isCfb ? 'CFB powerhouses' : 'NFL teams'}…</p>
 
   const rows = [1, 2, 3, 4, 5]
   const landedColor = landedTeam ? readableColor(landedTeam.color) : 'var(--accent)'
@@ -518,7 +527,7 @@ export default function NflElevenGame() {
         <div hidden={!simulating}>
           <SeasonSimulator
             starters={simStarters}
-            teamInfos={[...dir.values()]}
+            teamInfos={isCfb ? [...dir.values()].filter((x) => CFB_POWERHOUSE_IDS.has(x.team.id)) : [...dir.values()]}
             onBackToField={() => setSimulating(false)}
             onNewDraft={handleReset}
           />
@@ -539,7 +548,7 @@ export default function NflElevenGame() {
             Step:{' '}
             <b>
               {phase === 'spin' && '1. Spin the team slot'}
-              {phase === 'spinning' && 'Rolling 32 teams…'}
+              {phase === 'spinning' && `Rolling ${allTeams.length} ${isCfb ? 'powerhouses' : 'teams'}…`}
               {phase === 'pick-slot' && '2. Pick an open position'}
               {phase === 'pick-player' && '3. Draft 1 of 3 players'}
               {phase === 'done' && 'Lineup complete!'}
@@ -560,7 +569,7 @@ export default function NflElevenGame() {
           {phase === 'done' && (
             <>
               <button type="button" className="signin-btn" onClick={openSim}>
-                {simStarted ? 'View Season Result →' : 'Simulate 20-0 Season →'}
+                {simStarted ? 'View Season Result →' : isCfb ? 'Simulate 16-0 CFP Season →' : 'Simulate 20-0 Season →'}
               </button>
               <button type="button" className="prof-outline-btn" onClick={handleShare}>
                 {copied ? '✓ Copied lineup!' : 'Share lineup'}
@@ -592,7 +601,11 @@ export default function NflElevenGame() {
           {phase === 'spin' && (
             <div className="wheel-status">
               <h3>Pick #{draftedCount + 1} of 11</h3>
-              <p>Pull the lever or hit Spin to roll all 32 NFL teams, pick a position, and draft from historic &amp; active stars.</p>
+              <p>
+                {isCfb
+                  ? 'Pull the lever or hit Spin to roll 32 CFB powerhouses, pick a position, and draft from Heisman legends & active stars.'
+                  : 'Pull the lever or hit Spin to roll all 32 NFL teams, pick a position, and draft from historic & active stars.'}
+              </p>
               <button type="button" className="signin-btn wheel-spin-cta" onClick={pullSlot}>
                 Spin Slot Reel
               </button>
@@ -601,8 +614,8 @@ export default function NflElevenGame() {
 
           {phase === 'spinning' && (
             <div className="wheel-status">
-              <h3>Rolling All 32 NFL Teams…</h3>
-              <p>Locking in your next franchise…</p>
+              <h3>{isCfb ? 'Rolling 32 CFB Powerhouses…' : 'Rolling All 32 NFL Teams…'}</h3>
+              <p>Locking in your next {isCfb ? 'program' : 'franchise'}…</p>
             </div>
           )}
 
@@ -636,12 +649,12 @@ export default function NflElevenGame() {
               </div>
               <h3>Your Squad is Locked!</h3>
               <p>
-                Drafted across <b>{new Set(draftedPicks.map((p) => p.team.id)).size}</b> franchises ·{' '}
-                <b>{draftedPicks.filter((p) => p.player.isHistoric).length}</b> Historic Legends
+                Drafted across <b>{new Set(draftedPicks.map((p) => p.team.id)).size}</b> {isCfb ? 'programs' : 'franchises'} ·{' '}
+                <b>{draftedPicks.filter((p) => p.player.isHistoric).length}</b> {isCfb ? 'CFB Legends' : 'Historic Legends'}
               </p>
               <div className="wheel-done-btns">
                 <button type="button" className="signin-btn wheel-spin-cta" onClick={openSim}>
-                  {simStarted ? 'View Season Result →' : 'Simulate 20-0 Season →'}
+                  {simStarted ? 'View Season Result →' : isCfb ? 'Simulate 16-0 CFP Season →' : 'Simulate 20-0 Season →'}
                 </button>
                 <button type="button" className="prof-outline-btn" onClick={handleShare}>
                   {copied ? '✓ Copied!' : 'Share lineup'}

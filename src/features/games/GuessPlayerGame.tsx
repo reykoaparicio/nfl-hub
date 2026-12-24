@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchLeaders, fetchPlayer, searchPlayers, type LeaderEntry, type PlayerProfile } from '../../api'
 import { useTeamDirectory } from '../../hooks/useTeamDirectory'
 import { unlockAchievement } from '../../lib/achievements'
+import { useLeague } from '../../lib/league'
 import { useAuth } from '../auth/authContext'
 import { readableColor } from '../../lib/color'
 import Avatar from '../game/Avatar'
@@ -79,6 +80,7 @@ function numDiff(guess: number | undefined, target: number | undefined, closeWit
 const emojiFor = (m: Match) => (m === 'hit' ? '🟩' : m === 'close' ? '🟨' : '⬜')
 
 export default function GuessPlayerGame() {
+  const { league, isCfb } = useLeague()
   const { dir } = useTeamDirectory()
   const { user } = useAuth()
   const { stats, updateStats } = useGamesStats()
@@ -99,8 +101,8 @@ export default function GuessPlayerGame() {
   const debounced = useDebounced(q.trim(), 180)
 
   const leadersQ = useQuery({
-    queryKey: ['nfl-leaders'],
-    queryFn: fetchLeaders,
+    queryKey: ['leaders', league],
+    queryFn: () => fetchLeaders(league),
     staleTime: 300_000,
   })
 
@@ -134,21 +136,21 @@ export default function GuessPlayerGame() {
 
   const targetEntry = useMemo(() => {
     if (pool.length === 0) return null
-    const seed = mode === 'daily' ? `nflguess-${today}-${activeDiff}` : `nflguess-free-${activeDiff}-${nonce}`
+    const seed = mode === 'daily' ? `${league}guess-${today}-${activeDiff}` : `${league}guess-free-${activeDiff}-${nonce}`
     const rng = createRng(seed)
     return pool[Math.floor(rng() * pool.length)]
-  }, [pool, mode, today, activeDiff, nonce])
+  }, [pool, mode, league, today, activeDiff, nonce])
 
   const targetQ = useQuery({
-    queryKey: ['player', targetEntry?.id ?? ''],
-    queryFn: () => fetchPlayer(targetEntry!.id),
+    queryKey: ['player', league, targetEntry?.id ?? ''],
+    queryFn: () => fetchPlayer(targetEntry!.id, league),
     enabled: Boolean(targetEntry?.id),
     staleTime: 600_000,
   })
 
   const searchQ = useQuery({
-    queryKey: ['guess-search', debounced],
-    queryFn: () => searchPlayers(debounced),
+    queryKey: ['guess-search', league, debounced],
+    queryFn: () => searchPlayers(debounced, league),
     enabled: debounced.length >= 2,
     staleTime: 60_000,
   })
@@ -209,7 +211,7 @@ export default function GuessPlayerGame() {
     setSubmitting(true)
     setQ('')
     try {
-      const p = await fetchPlayer(playerId)
+      const p = await fetchPlayer(playerId, league)
       const gInfo = p.team?.id ? dir.get(p.team.id) : undefined
       const tInfo = target.team?.id ? dir.get(target.team.id) : undefined
 
@@ -266,8 +268,8 @@ export default function GuessPlayerGame() {
       .reverse()
       .map((g) => `${emojiFor(g.teamMatch)}${emojiFor(g.divMatch)}${emojiFor(g.posMatch)}${emojiFor(g.ageMatch)}${emojiFor(g.numMatch)}`)
     const header = mode === 'daily'
-      ? `NFLHub Guess the Player (${DIFFICULTY_LABEL[activeDiff]}) · ${today}`
-      : `NFLHub Guess the Player (${DIFFICULTY_LABEL[activeDiff]})`
+      ? `${isCfb ? 'CFBHub' : 'NFLHub'} Guess the Player (${DIFFICULTY_LABEL[activeDiff]}) · ${today}`
+      : `${isCfb ? 'CFBHub' : 'NFLHub'} Guess the Player (${DIFFICULTY_LABEL[activeDiff]})`
     const score = won ? `${guesses.length}/${maxGuesses}` : `X/${maxGuesses}`
     const ok = await copyShareText(`${header}\n${score}\n${lines.join('\n')}`)
     if (ok) {
@@ -279,8 +281,12 @@ export default function GuessPlayerGame() {
   if (!difficulty) {
     return (
       <DifficultySelector
-        title="Guess the Player"
-        subtitle="Crack the mystery NFL star using team, division, position, age, and jersey clues."
+        title={isCfb ? 'Guess the CFB Player' : 'Guess the Player'}
+        subtitle={
+          isCfb
+            ? 'Crack the mystery college football star using school, conference, position, and jersey clues.'
+            : 'Crack the mystery NFL star using team, division, position, age, and jersey clues.'
+        }
         options={GUESS_DIFF_OPTIONS}
         onSelect={startWithDifficulty}
       />
@@ -288,7 +294,7 @@ export default function GuessPlayerGame() {
   }
 
   if (leadersQ.isLoading || targetQ.isLoading || !target) {
-    return <p className="msg">Scouting today’s mystery NFL star…</p>
+    return <p className="msg">Scouting today’s mystery {isCfb ? 'CFB' : 'NFL'} star…</p>
   }
 
   const targetColor = readableColor(target.team?.color ?? '#2ee59d')
@@ -436,7 +442,7 @@ export default function GuessPlayerGame() {
         ) : (
           <div className="gp-spot-info">
             <span className="gp-rev-eyebrow">
-              {showSilhouette ? 'REAL SILHOUETTE HINT ACTIVE' : 'WHO IS THIS NFL STAR?'}
+              {showSilhouette ? 'REAL SILHOUETTE HINT ACTIVE' : isCfb ? 'WHO IS THIS CFB STAR?' : 'WHO IS THIS NFL STAR?'}
             </span>
             <div className="gp-tries-dots" aria-label={`${maxGuesses - guesses.length} guesses left`}>
               {Array.from({ length: maxGuesses }, (_, i) => (
@@ -457,7 +463,7 @@ export default function GuessPlayerGame() {
               className="gp-search-input"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder={submitting ? 'Checking player…' : 'Type an NFL player name to guess…'}
+              placeholder={submitting ? 'Checking player…' : `Type ${isCfb ? 'a CFB' : 'an NFL'} player name to guess…`}
               disabled={submitting}
             />
             {suggestions.length > 0 && (
@@ -487,8 +493,8 @@ export default function GuessPlayerGame() {
       <div className="card gp-board">
         <div className="gp-row gp-head-row">
           <span>Player</span>
-          <span>Team</span>
-          <span>Division</span>
+          <span>{isCfb ? 'School' : 'Team'}</span>
+          <span>{isCfb ? 'Conf' : 'Division'}</span>
           <span>Pos</span>
           <span>Age</span>
           <span>#</span>
@@ -496,7 +502,7 @@ export default function GuessPlayerGame() {
 
         {guesses.length === 0 ? (
           <p className="gp-empty">
-            Guess any current NFL star above. 🟩 = exact match · 🟨 = close (same conf, side of ball, ±2 age, ±5 jersey) · ↑/↓ = target is higher or lower.
+            Guess any current {isCfb ? 'CFB' : 'NFL'} star above. 🟩 = exact match · 🟨 = close (same conf, side of ball, ±2 age, ±5 jersey) · ↑/↓ = target is higher or lower.
           </p>
         ) : (
           guesses.map((g) => (

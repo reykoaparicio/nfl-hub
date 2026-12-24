@@ -1,4 +1,6 @@
+import type { LeagueId } from '../../lib/league'
 import type { BuildPosition, TraitDef } from './buildPlayerData'
+import { CFB_HISTORIC_SEASONS } from './cfbData'
 
 export interface SimTeam {
   id: string
@@ -133,6 +135,7 @@ export interface ActivePlayoffGame {
 }
 
 export interface SingleSeasonState {
+  league: LeagueId
   pos: BuildPosition
   playerName: string
   traits: TraitDef[]
@@ -251,19 +254,24 @@ function avg(arr: number[]): number {
   return arr.reduce((a, b) => a + b, 0) / (arr.length || 1)
 }
 
-function buildTeamDecision(offers: [SimTeam, SimTeam, SimTeam]): SeasonDecision {
+function buildTeamDecision(offers: [SimTeam, SimTeam, SimTeam], league: LeagueId): SeasonDecision {
+  const isCfb = league === 'cfb'
   return {
     id: 'pick_team',
     category: 'team',
-    eyebrow: 'PRESEASON · SIGN WITH YOUR NFL TEAM',
-    title: 'Choose Where You Play This Season',
-    prompt: 'Three NFL front offices want you to headline their roster this season. Pick the best fit for your chase at the Greatest Season Ever:',
+    eyebrow: isCfb ? 'PRESEASON · COMMIT TO YOUR COLLEGE PROGRAM' : 'PRESEASON · SIGN WITH YOUR NFL TEAM',
+    title: isCfb ? 'Choose Your College Football Program' : 'Choose Where You Play This Season',
+    prompt: isCfb
+      ? 'Three major CFB programs want you to headline their roster this fall. Pick the best fit for your chase at the Heisman & Greatest Season Ever:'
+      : 'Three NFL front offices want you to headline their roster this season. Pick the best fit for your chase at the Greatest Season Ever:',
     choices: [
       {
         id: 'contender',
         label: offers[0].name,
-        tag: 'SUPER BOWL CONTENDER',
-        detail: 'Loaded roster built to stack wins and make a deep January Lombardi run.',
+        tag: isCfb ? 'NATIONAL TITLE CONTENDER' : 'SUPER BOWL CONTENDER',
+        detail: isCfb
+          ? 'Loaded powerhouse built to stack wins and make a deep CFP National Championship run.'
+          : 'Loaded roster built to stack wins and make a deep January Lombardi run.',
         badge: '86 Team PWR · Balanced Usage',
         teamPreview: offers[0],
       },
@@ -278,8 +286,10 @@ function buildTeamDecision(offers: [SimTeam, SimTeam, SimTeam]): SeasonDecision 
       {
         id: 'underdog',
         label: offers[2].name,
-        tag: 'DARK-HORSE FRANCHISE',
-        detail: 'Carry an underdog squad to the playoffs for huge MVP & clutch narrative juice.',
+        tag: isCfb ? 'DARK-HORSE PROGRAM' : 'DARK-HORSE FRANCHISE',
+        detail: isCfb
+          ? 'Carry an underdog squad into the 12-Team CFP for huge Heisman & clutch narrative juice.'
+          : 'Carry an underdog squad to the playoffs for huge MVP & clutch narrative juice.',
         badge: '+5 Clutch · +8% Stats · 78 PWR',
         teamPreview: offers[2],
       },
@@ -549,12 +559,21 @@ const isAfc = (t: SimTeam) => AFC_ABBRS.has(t.abbr.toUpperCase())
 function buildPlayoffBracketOpps(
   chosen: SimTeam,
   allCandidates: SimTeam[],
+  league: LeagueId = 'nfl',
 ): [SimTeam, SimTeam, SimTeam, SimTeam] {
   const uniqueMap = new Map<string, SimTeam>()
   for (const t of allCandidates) {
     if (t.id !== chosen.id && !uniqueMap.has(t.id)) uniqueMap.set(t.id, t)
   }
   const others = shuffle([...uniqueMap.values()])
+  if (league === 'cfb') {
+    return [
+      others[0] ?? chosen,
+      others[1] ?? others[0] ?? chosen,
+      others[2] ?? others[0] ?? chosen,
+      others[3] ?? others[0] ?? chosen,
+    ]
+  }
   const chosenAfc = isAfc(chosen)
   const sameConf = others.filter((t) => isAfc(t) === chosenAfc)
   const oppConf = others.filter((t) => isAfc(t) !== chosenAfc)
@@ -577,7 +596,7 @@ function buildPlayoffBracketOpps(
   return [wc, div, conf, sb]
 }
 
-/** Initializes a brand-new 1-season BuildAPlayer run at Step 1 (Pick Your NFL Team). */
+/** Initializes a brand-new 1-season BuildAPlayer run at Step 1 (Pick Your Team/School). */
 export function initSingleSeason(
   pos: BuildPosition,
   playerName: string,
@@ -585,15 +604,25 @@ export function initSingleSeason(
   scores: number[],
   sourcePlayers: string[],
   allTeams: SimTeam[],
+  league: LeagueId = 'nfl',
 ): SingleSeasonState {
-  const fallback: SimTeam[] = [
-    { id: '25', abbr: 'SF', name: 'San Francisco 49ers', logo: '', color: '#aa0000' },
-    { id: '12', abbr: 'KC', name: 'Kansas City Chiefs', logo: '', color: '#e31837' },
-    { id: '2', abbr: 'BUF', name: 'Buffalo Bills', logo: '', color: '#00338d' },
-    { id: '21', abbr: 'PHI', name: 'Philadelphia Eagles', logo: '', color: '#004c54' },
-    { id: '33', abbr: 'BAL', name: 'Baltimore Ravens', logo: '', color: '#241773' },
-    { id: '8', abbr: 'DET', name: 'Detroit Lions', logo: '', color: '#0076b6' },
-  ]
+  const fallback: SimTeam[] = league === 'cfb'
+    ? [
+        { id: '61', abbr: 'UGA', name: 'Georgia Bulldogs', logo: '', color: '#ba0c2f' },
+        { id: '194', abbr: 'OSU', name: 'Ohio State Buckeyes', logo: '', color: '#bb0000' },
+        { id: '333', abbr: 'ALA', name: 'Alabama Crimson Tide', logo: '', color: '#9e1b32' },
+        { id: '251', abbr: 'TEX', name: 'Texas Longhorns', logo: '', color: '#bf5700' },
+        { id: '2483', abbr: 'ORE', name: 'Oregon Ducks', logo: '', color: '#154733' },
+        { id: '130', abbr: 'MICH', name: 'Michigan Wolverines', logo: '', color: '#00274c' },
+      ]
+    : [
+        { id: '25', abbr: 'SF', name: 'San Francisco 49ers', logo: '', color: '#aa0000' },
+        { id: '12', abbr: 'KC', name: 'Kansas City Chiefs', logo: '', color: '#e31837' },
+        { id: '2', abbr: 'BUF', name: 'Buffalo Bills', logo: '', color: '#00338d' },
+        { id: '21', abbr: 'PHI', name: 'Philadelphia Eagles', logo: '', color: '#004c54' },
+        { id: '33', abbr: 'BAL', name: 'Baltimore Ravens', logo: '', color: '#241773' },
+        { id: '8', abbr: 'DET', name: 'Detroit Lions', logo: '', color: '#0076b6' },
+      ]
   const pool = shuffle(allTeams.length >= 6 ? allTeams : fallback)
   const offers: [SimTeam, SimTeam, SimTeam] = [pool[0], pool[1], pool[2]]
   const rest = pool.slice(3)
@@ -601,6 +630,7 @@ export function initSingleSeason(
   for (let i = 0; i < 21; i++) schedule.push(rest[i % rest.length] ?? pool[0])
 
   return {
+    league,
     pos,
     playerName: playerName.trim() || `My Built ${pos}`,
     traits,
@@ -614,7 +644,7 @@ export function initSingleSeason(
     schedule,
     games: [],
     phase: 'pick_team',
-    pendingDecision: buildTeamDecision(offers),
+    pendingDecision: buildTeamDecision(offers, league),
     activePlayoff: null,
     lastFlash: null,
     regWins: 0,
@@ -642,6 +672,16 @@ const PLAYOFF_STAGE_TITLE: Record<'WC' | 'DIV' | 'CONF' | 'SB', string> = {
   CONF: 'CONFERENCE CHAMPIONSHIP',
   SB: '🏆 SUPER BOWL',
 }
+
+const CFB_PLAYOFF_STAGE_TITLE: Record<'WC' | 'DIV' | 'CONF' | 'SB', string> = {
+  WC: 'CFP FIRST ROUND',
+  DIV: 'CFP QUARTERFINAL',
+  CONF: 'CFP SEMIFINAL',
+  SB: '🏆 NATIONAL CHAMPIONSHIP',
+}
+
+const stageTitleFor = (league: LeagueId, stage: 'WC' | 'DIV' | 'CONF' | 'SB') =>
+  league === 'cfb' ? CFB_PLAYOFF_STAGE_TITLE[stage] : PLAYOFF_STAGE_TITLE[stage]
 
 function fmtClock(min: number, sec: number): string {
   return `${min}:${String(sec).padStart(2, '0')}`
@@ -1002,12 +1042,20 @@ function finalizePlayoffRecord(state: SingleSeasonState, po: ActivePlayoffGame):
   }
 
   const nextWithGame = appendGame(state, finalGame)
+  const isCfb = state.league === 'cfb'
   const finishText = won
-    ? (po.stage === 'SB' ? '🏆 Super Bowl Champions' : `Won ${PLAYOFF_STAGE_TITLE[po.stage]}`)
-    : (po.stage === 'WC' ? 'Lost Wild Card'
-      : po.stage === 'DIV' ? 'Lost Divisional Round'
-        : po.stage === 'CONF' ? 'Lost Conf. Championship'
-          : 'Lost Super Bowl')
+    ? (po.stage === 'SB'
+      ? isCfb ? '🏆 National Champions' : '🏆 Super Bowl Champions'
+      : `Won ${stageTitleFor(state.league, po.stage)}`)
+    : isCfb
+      ? (po.stage === 'WC' ? 'Lost CFP First Round'
+        : po.stage === 'DIV' ? 'Lost CFP Quarterfinal'
+          : po.stage === 'CONF' ? 'Lost CFP Semifinal'
+            : 'Lost National Championship')
+      : (po.stage === 'WC' ? 'Lost Wild Card'
+        : po.stage === 'DIV' ? 'Lost Divisional Round'
+          : po.stage === 'CONF' ? 'Lost Conf. Championship'
+            : 'Lost Super Bowl')
 
   return {
     ...nextWithGame,
@@ -1087,7 +1135,7 @@ function startPlayoffGame(state: SingleSeasonState, stage: 'WC' | 'DIV' | 'CONF'
     pendingDecision: null,
     activePlayoff: {
       stage,
-      stageTitle: PLAYOFF_STAGE_TITLE[stage],
+      stageTitle: stageTitleFor(state.league, stage),
       opponent: opp,
       beats: q1Beats,
       beatIdx: 0,
@@ -1435,6 +1483,7 @@ export function advancePlayoffRound(state: SingleSeasonState): SingleSeasonState
   if (!po || !po.finished) return state
 
   if (!po.won || po.stage === 'SB') {
+    const isCfb = state.league === 'cfb'
     return {
       ...state,
       phase: 'complete',
@@ -1442,13 +1491,17 @@ export function advancePlayoffRound(state: SingleSeasonState): SingleSeasonState
       lastFlash: po.won
         ? {
             tone: 'gold',
-            title: `🏆 SUPER BOWL CHAMPIONS!`,
-            body: `${state.playerName} led the ${state.team?.name ?? 'squad'} all the way to the Lombardi Trophy!`,
+            title: isCfb ? '🏆 NATIONAL CHAMPIONS!' : '🏆 SUPER BOWL CHAMPIONS!',
+            body: isCfb
+              ? `${state.playerName} led ${state.team?.name ?? 'the squad'} all the way to the CFP National Championship!`
+              : `${state.playerName} led the ${state.team?.name ?? 'squad'} all the way to the Lombardi Trophy!`,
           }
         : {
             tone: 'warn',
             title: `${state.playoffFinish} vs ${po.opponent.name}`,
-            body: 'Your season ends in January — see where your year ranks among the Greatest NFL Seasons!',
+            body: isCfb
+              ? 'Your playoff run ends in January — see where your year ranks among the Greatest CFB Seasons!'
+              : 'Your season ends in January — see where your year ranks among the Greatest NFL Seasons!',
           },
     }
   }
@@ -1529,11 +1582,12 @@ export function applySeasonChoice(state: SingleSeasonState, choiceId: string): S
     const teamSupport = idx === 0 ? 86 : idx === 1 ? 81 : 78
     const usageMod = idx === 1 ? 11 : idx === 2 ? 7 : 0
     const clutchMod = idx === 2 ? 5 : 0
-    // Seed 4 strictly unique, conference-accurate playoff opponents (3 same-conf + 1 opposite-conf SB)
-    const [wcOpp, divOpp, confOpp, sbOpp] = buildPlayoffBracketOpps(chosen, [
-      ...state.schedule,
-      ...state.teamOffers,
-    ])
+    // Seed 4 strictly unique playoff opponents
+    const [wcOpp, divOpp, confOpp, sbOpp] = buildPlayoffBracketOpps(
+      chosen,
+      [...state.schedule, ...state.teamOffers],
+      state.league,
+    )
     const nextSchedule = [...state.schedule]
     nextSchedule[17] = wcOpp
     nextSchedule[18] = divOpp
@@ -1715,15 +1769,16 @@ export function evaluateBestSeason(state: SingleSeasonState): {
                 : regScore >= 56 ? randInt(11, 16)
                   : clamp(Math.round(32 - (regScore - 42) * 1.1), 17, 30)
 
-  // All-Time Single-Season Ranking against the 10 Greatest Seasons in NFL History
-  const historic = HISTORIC_BEST_SEASONS[state.pos]
+  // All-Time Single-Season Ranking against the 10 Greatest Seasons in History
+  const isCfb = state.league === 'cfb'
+  const historic = (isCfb ? CFB_HISTORIC_SEASONS : HISTORIC_BEST_SEASONS)[state.pos]
   const minHistoric = historic[historic.length - 1]?.score ?? 74
   const inAllTimeTop = score >= minHistoric
 
   const userEntry: BestSeasonEntry = {
     name: state.playerName,
-    yearTeam: `THIS YR · ${state.team?.abbr ?? 'NFL'}`,
-    statLine: `${myLine}${state.wonSuperBowl ? ' · 🏆 SB' : ''}`,
+    yearTeam: `THIS YR · ${state.team?.abbr ?? (isCfb ? 'CFB' : 'NFL')}`,
+    statLine: `${myLine}${state.wonSuperBowl ? (isCfb ? ' · 🏆 Natty' : ' · 🏆 SB') : ''}`,
     score,
     isUser: true,
   }
@@ -1755,51 +1810,56 @@ export function evaluateBestSeason(state: SingleSeasonState): {
     allTimeRank === 1 ? `GOAT SINGLE SEASON · #1 ALL-TIME ${state.pos}`
       : allTimeRank <= 5 ? `ALL-TIME TOP-5 ${state.pos} SEASON`
         : inAllTimeTop ? `ALL-TIME TOP-10 ${state.pos} SEASON`
-          : nflSeasonRank <= 2 ? `MVP-CALIBER ${state.pos} SEASON`
-            : nflSeasonRank <= 5 ? `ALL-PRO ${state.pos} SEASON`
-              : nflSeasonRank <= 10 ? `PRO BOWL ${state.pos} SEASON`
-                : `SOLID NFL STARTER SEASON`
+          : nflSeasonRank <= 2 ? (isCfb ? `HEISMAN-CALIBER ${state.pos} SEASON` : `MVP-CALIBER ${state.pos} SEASON`)
+            : nflSeasonRank <= 5 ? (isCfb ? `ALL-AMERICAN ${state.pos} SEASON` : `ALL-PRO ${state.pos} SEASON`)
+              : nflSeasonRank <= 10 ? (isCfb ? `ALL-CONFERENCE ${state.pos} SEASON` : `PRO BOWL ${state.pos} SEASON`)
+                : isCfb ? `SOLID FBS STARTER SEASON` : `SOLID NFL STARTER SEASON`
 
-  // Accurate, Real-NFL Accomplishments (Championships + League Honors + Stat Milestones)
+  // Accurate Accomplishments (Championships + League Honors + Stat Milestones)
   const awards: SeasonAward[] = []
 
   // 1. Team & Playoff Accomplishments
   if (state.wonSuperBowl) {
-    awards.push({ label: '🏆 Super Bowl Champion', category: 'champ', tier: 'gold' })
-    awards.push({ label: 'Super Bowl MVP', category: 'champ', tier: 'gold' })
-  } else if (state.playoffFinish === 'Lost Super Bowl') {
-    awards.push({ label: 'Conference Champion', category: 'champ', tier: 'gold' })
+    awards.push({ label: isCfb ? '🏆 National Champion' : '🏆 Super Bowl Champion', category: 'champ', tier: 'gold' })
+    awards.push({ label: isCfb ? 'CFP Title Game MVP' : 'Super Bowl MVP', category: 'champ', tier: 'gold' })
+  } else if (state.playoffFinish === 'Lost Super Bowl' || state.playoffFinish === 'Lost National Championship') {
+    awards.push({ label: isCfb ? 'CFP Finalist' : 'Conference Champion', category: 'champ', tier: 'gold' })
   }
   if (state.seed === 1) {
-    awards.push({ label: '#1 Playoff Seed', category: 'champ', tier: 'em' })
+    awards.push({ label: isCfb ? '#1 CFP Seed' : '#1 Playoff Seed', category: 'champ', tier: 'em' })
   }
 
-  // 2. League Annual Honors (driven by THIS SEASON's NFL rank!)
+  // 2. League Annual Honors (driven by THIS SEASON's rank!)
   const wonMvp =
     (state.pos === 'QB' && nflSeasonRank === 1 && state.regWins >= 11) ||
     (state.pos !== 'QB' && nflSeasonRank === 1 && regScore >= 86 && state.regWins >= 11)
   if (wonMvp) {
-    awards.push({ label: 'NFL MVP', category: 'honor', tier: 'gold' })
+    awards.push({ label: isCfb ? 'Heisman Trophy' : 'NFL MVP', category: 'honor', tier: 'gold' })
   }
   if (
     (state.pos === 'DEF' && nflSeasonRank <= 2) ||
     (state.pos !== 'DEF' && !wonMvp && nflSeasonRank <= 2) ||
     (state.pos !== 'DEF' && wonMvp && regScore >= 88)
   ) {
+    const cfbAward =
+      state.pos === 'DEF' ? 'Nagurski / Bednarik Award'
+        : state.pos === 'WR' ? 'Biletnikoff Award'
+          : state.pos === 'RB' ? 'Doak Walker Award'
+            : 'Davey O’Brien Award'
     awards.push({
-      label: state.pos === 'DEF' ? 'Defensive Player of the Year' : 'Offensive Player of the Year',
+      label: isCfb ? cfbAward : state.pos === 'DEF' ? 'Defensive Player of the Year' : 'Offensive Player of the Year',
       category: 'honor',
       tier: 'em',
     })
   }
   if (nflSeasonRank <= 2) {
-    awards.push({ label: '1st-Team All-Pro', category: 'honor', tier: 'blue' })
-    awards.push({ label: 'Pro Bowl', category: 'honor', tier: 'blue' })
+    awards.push({ label: isCfb ? '1st-Team All-American' : '1st-Team All-Pro', category: 'honor', tier: 'blue' })
+    awards.push({ label: isCfb ? '1st-Team All-Conf' : 'Pro Bowl', category: 'honor', tier: 'blue' })
   } else if (nflSeasonRank <= 4) {
-    awards.push({ label: '2nd-Team All-Pro', category: 'honor', tier: 'blue' })
-    awards.push({ label: 'Pro Bowl', category: 'honor', tier: 'blue' })
+    awards.push({ label: isCfb ? '2nd-Team All-American' : '2nd-Team All-Pro', category: 'honor', tier: 'blue' })
+    awards.push({ label: isCfb ? '1st-Team All-Conf' : 'Pro Bowl', category: 'honor', tier: 'blue' })
   } else if (nflSeasonRank <= 8) {
-    awards.push({ label: 'Pro Bowl', category: 'honor', tier: 'blue' })
+    awards.push({ label: isCfb ? 'All-Conference' : 'Pro Bowl', category: 'honor', tier: 'blue' })
   }
 
   // 3. Position Stat Milestones & League Crowns (earned strictly from your real stats!)

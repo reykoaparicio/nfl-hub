@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import AccountMenu from '../features/auth/AccountMenu'
 import { useAuth } from '../features/auth/authContext'
 import AuthModal from '../features/auth/AuthModal'
@@ -11,16 +11,27 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useTeamDirectory } from '../hooks/useTeamDirectory'
 import { readableColor } from '../lib/color'
 import { unlockAchievement } from '../lib/achievements'
+import { useLeague, type LeagueId } from '../lib/league'
 import { useUserPrefs } from '../lib/userPrefs'
 import ErrorBoundary from './ErrorBoundary'
 
-const ROUTE_TITLES: Record<string, string> = {
+const ROUTE_TITLES_NFL: Record<string, string> = {
   '/': 'Live Scores',
   '/standings': 'Standings & Playoff Picture',
   '/leaders': 'MVP Race & League Leaders',
   '/bracket': 'Playoff Bracket Simulator',
   '/compare': 'Head-to-Head Compare',
   '/games': 'NFL 11 Games',
+  '/settings': 'Profile & Settings',
+}
+
+const ROUTE_TITLES_CFB: Record<string, string> = {
+  '/': 'Live CFB Scores',
+  '/standings': 'CFP Top 25 & Conference Standings',
+  '/leaders': 'Heisman Race & CFB Leaders',
+  '/bracket': '12-Team CFP Bracket Simulator',
+  '/compare': 'CFB Head-to-Head Compare',
+  '/games': 'CFB 11 Games',
   '/settings': 'Profile & Settings',
 }
 
@@ -57,11 +68,23 @@ export default function Layout() {
   const [showHelp, setShowHelp] = useState(false)
   const [showTop, setShowTop] = useState(false)
   const location = useLocation()
+  const navigate = useNavigate()
+  const { league, isCfb, setLeague } = useLeague()
   const { user } = useAuth()
   const { prefs } = useUserPrefs(user?.uid)
   const { dir } = useTeamDirectory()
 
-  useDocumentTitle(ROUTE_TITLES[location.pathname])
+  useDocumentTitle((isCfb ? ROUTE_TITLES_CFB : ROUTE_TITLES_NFL)[location.pathname])
+
+  const handleSwitchLeague = (next: LeagueId) => {
+    if (next === league) return
+    setLeague(next)
+    if (/^\/(game|team|player)\//.test(location.pathname)) {
+      navigate('/')
+    } else if (location.pathname === '/compare' && location.search) {
+      navigate('/compare', { replace: true })
+    }
+  }
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' })
@@ -73,7 +96,7 @@ export default function Layout() {
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
-  const favColor = prefs.matchTeamAccent && prefs.favoriteTeamId
+  const favColor = !isCfb && prefs.matchTeamAccent && prefs.favoriteTeamId
     ? dir.get(prefs.favoriteTeamId)?.team.color
     : undefined
 
@@ -130,12 +153,34 @@ export default function Layout() {
   return (
     <div className="app">
       <header className="topbar">
-        <Link to="/" className="brand" aria-label="NFLHub Home">NFL<span>Hub</span></Link>
+        <div className="brand-cluster">
+          <Link to="/" className="brand" aria-label={isCfb ? 'CFBHub Home' : 'NFLHub Home'}>
+            {isCfb ? 'CFB' : 'NFL'}<span>Hub</span>
+          </Link>
+          <div className="league-switch" role="group" aria-label="Select football league">
+            <button
+              type="button"
+              className={league === 'nfl' ? 'on' : ''}
+              aria-pressed={league === 'nfl'}
+              onClick={() => handleSwitchLeague('nfl')}
+            >
+              NFL
+            </button>
+            <button
+              type="button"
+              className={league === 'cfb' ? 'on' : ''}
+              aria-pressed={league === 'cfb'}
+              onClick={() => handleSwitchLeague('cfb')}
+            >
+              CFB
+            </button>
+          </div>
+        </div>
         <nav aria-label="Primary">
           <NavLink to="/" end>Scores</NavLink>
-          <NavLink to="/standings">Standings</NavLink>
-          <NavLink to="/leaders">Leaders</NavLink>
-          <NavLink to="/bracket">Bracket</NavLink>
+          <NavLink to="/standings">{isCfb ? 'Rankings' : 'Standings'}</NavLink>
+          <NavLink to="/leaders">{isCfb ? 'Heisman' : 'Leaders'}</NavLink>
+          <NavLink to="/bracket">{isCfb ? 'CFP Bracket' : 'Bracket'}</NavLink>
           <NavLink to="/compare">Compare</NavLink>
           <NavLink to="/games">Games</NavLink>
         </nav>
@@ -157,14 +202,14 @@ export default function Layout() {
       </header>
       <LiveTicker />
       <main>
-        <ErrorBoundary key={location.pathname}>
+        <ErrorBoundary key={`${league}:${location.pathname}`}>
           <Outlet />
         </ErrorBoundary>
       </main>
       <footer className="app-footer">
-        <span className="af-brand">NFL<span>Hub</span></span>
+        <span className="af-brand">{isCfb ? 'CFB' : 'NFL'}<span>Hub</span></span>
         <span className="af-sep">·</span>
-        <span>Live scores, standings &amp; stats powered by ESPN public feeds</span>
+        <span>Live {isCfb ? 'College Football' : 'NFL'} scores, rankings &amp; stats powered by ESPN public feeds</span>
         <span className="af-right">
           <button type="button" className="linklike" onClick={() => setShowHelp(true)}>
             Shortcuts <kbd>?</kbd>

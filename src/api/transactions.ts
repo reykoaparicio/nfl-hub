@@ -1,9 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { SITE, get } from './client.ts'
+import { getActiveLeague, type LeagueId } from '../lib/league.ts'
+import { get, siteBase } from './client.ts'
 import type { TransactionItem } from './types.ts'
 
-export async function fetchTransactions(): Promise<TransactionItem[]> {
-  const j = await get(`${SITE}/transactions`)
+export async function fetchTransactions(league: LeagueId = getActiveLeague()): Promise<TransactionItem[]> {
+  if (league === 'cfb') return []
+  const j = await get(`${siteBase(league)}/transactions`)
   return (j.transactions ?? []).map((t: any) => ({
     date: t.date,
     text: t.description,

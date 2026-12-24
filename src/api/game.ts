@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { SITE, get } from './client.ts'
+import { getActiveLeague, type LeagueId } from '../lib/league.ts'
+import { get, siteBase } from './client.ts'
 import { mapGame } from './mappers.ts'
 import type {
   Drive,
@@ -30,21 +31,21 @@ function toNumber(display: string, value: unknown): number | null {
 }
 
 /** Positions aren't in the box score, so look them up from the team rosters (best effort). */
-async function rosterPositions(teamId: string): Promise<Map<string, string>> {
+async function rosterPositions(teamId: string, league: LeagueId): Promise<Map<string, string>> {
   const out = new Map<string, string>()
   try {
-    const j = await get(`${SITE}/teams/${teamId}/roster`)
+    const j = await get(`${siteBase(league)}/teams/${teamId}/roster`)
     for (const group of j.athletes ?? [])
       for (const a of group.items ?? []) out.set(String(a.id), a.position?.abbreviation ?? '')
   } catch { /* positions are cosmetic; the box score still renders without them */ }
   return out
 }
 
-export async function fetchGame(id: string): Promise<GameDetail> {
-  const j = await get(`${SITE}/summary?event=${id}`)
+export async function fetchGame(id: string, league: LeagueId = getActiveLeague()): Promise<GameDetail> {
+  const j = await get(`${siteBase(league)}/summary?event=${id}`)
   const positions = new Map<string, string>()
   const rosterJobs = (j.boxscore?.players ?? []).map((t: any) =>
-    rosterPositions(t.team.id).then((m) => m.forEach((v, k) => positions.set(k, v))))
+    rosterPositions(t.team.id, league).then((m) => m.forEach((v, k) => positions.set(k, v))))
   const comp = j.header.competitions[0]
   const game = mapGame({ id, date: comp.date, status: comp.status, competitions: [comp] })
 

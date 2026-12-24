@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useQueries } from '@tanstack/react-query'
 import { fetchNews, type Game, type InjuryItem, type NewsItem, type Standings, type TransactionItem } from '../../api'
 import { timeAgo } from '../../lib/format'
+import { useLeague } from '../../lib/league'
 import Avatar from '../game/Avatar'
 import { getClinchInfo } from '../standings/clincher'
 
@@ -40,6 +41,7 @@ export function NewsList({ items }: { items: NewsItem[] }) {
 export function LatestFeed({ news, injuries, moves, games }: {
   news: NewsItem[]; injuries: InjuryItem[]; moves: TransactionItem[]; games: Game[]
 }) {
+  const { league } = useLeague()
   const teamIds = useMemo(
     () => new Set(games.flatMap((g) => [g.home.team.id, g.away.team.id])),
     [games],
@@ -93,8 +95,8 @@ export function LatestFeed({ news, injuries, moves, games }: {
 
   const extraNewsQueries = useQueries({
     queries: neededTeamIds.map((tid) => ({
-      queryKey: ['team-news-photos', tid],
-      queryFn: () => fetchNews(tid, 12),
+      queryKey: ['team-news-photos', league, tid],
+      queryFn: () => fetchNews(tid, 12, league),
       staleTime: 600_000,
     })),
   })

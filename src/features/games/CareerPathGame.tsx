@@ -4,8 +4,10 @@ import { searchPlayers } from '../../api'
 import { useTeamDirectory } from '../../hooks/useTeamDirectory'
 import { unlockAchievement } from '../../lib/achievements'
 import { readableColor } from '../../lib/color'
+import { useLeague } from '../../lib/league'
 import { useAuth } from '../auth/authContext'
 import Avatar from '../game/Avatar'
+import { CFB_HISTORIC_PLAYERS, CFB_TRANSFER_LEGENDS } from './cfbData'
 import DifficultySelector, { type DifficultyOption } from './DifficultySelector'
 import {
   copyShareText,
@@ -93,17 +95,66 @@ const CAREER_DIFF_OPTIONS: DifficultyOption[] = [
   },
 ]
 
-function poolForDifficulty(diff: Difficulty): GridLegend[] {
-  const valid = GRID_LEGENDS.filter((p) => p.teams.length >= 2)
+const ICONIC_CFB_NAMES = new Set([
+  'Joe Burrow', 'Jalen Hurts', 'Caleb Williams', 'Jayden Daniels', 'Cam Newton', 'Russell Wilson',
+  'Baker Mayfield', 'Kyler Murray', 'Bo Nix', 'Michael Penix Jr.', 'Dillon Gabriel', 'Justin Fields',
+  'Cam Ward', 'Quinn Ewers', 'Will Howard', 'Riley Leonard', 'Carson Beck', 'Jaxson Dart',
+  'Spencer Rattler', 'Hendon Hooker', 'Jahmyr Gibbs', 'Quinshon Judkins', 'Kenneth Walker III',
+  'Alvin Kamara', 'Jordan Addison', 'Jameson Williams', 'Keon Coleman', 'AD Mitchell',
+  'Isaiah Bond', 'Caleb Downs', 'Zachariah Branch', 'Trevor Etienne', 'Nico Iamaleava',
+  'Dante Moore', 'Fernando Mendoza', 'John Mateer', 'Julian Sayin',
+])
+
+const CFB_CAREER_DIFF_OPTIONS: DifficultyOption[] = [
+  {
+    id: 'easy',
+    label: 'Easy',
+    sub: 'Freshman Tier',
+    headline: 'Stops + 2',
+    bullets: [
+      'Iconic Heisman & transfer portal stars',
+      'Starts with School #1 — misses reveal next',
+      'Position visible · Extra cushion tries',
+    ],
+  },
+  {
+    id: 'medium',
+    label: 'Medium',
+    sub: 'All-Conf Tier',
+    headline: 'Stops + 1',
+    bullets: [
+      'Power-conference transfer portal stars',
+      'Starts with School #1 — misses reveal next',
+      'Position unlocks after 1st miss',
+    ],
+  },
+  {
+    id: 'hard',
+    label: 'Hard',
+    sub: 'Heisman Tier',
+    headline: '1 Per Stop',
+    bullets: [
+      'Deep multi-school portal journeymen',
+      'Starts with School #1 — misses reveal next',
+      'Position hidden until 2nd miss',
+    ],
+  },
+]
+
+function poolForDifficulty(diff: Difficulty, isCfb: boolean): GridLegend[] {
+  const source = isCfb ? CFB_TRANSFER_LEGENDS : GRID_LEGENDS
+  const iconic = isCfb ? ICONIC_CFB_NAMES : ICONIC_NAMES
+  const valid = source.filter((p) => p.teams.length >= 2)
   if (diff === 'easy') {
-    const hits = valid.filter((p) => ICONIC_NAMES.has(p.name))
+    const hits = valid.filter((p) => iconic.has(p.name))
     return hits.length >= 8 ? hits : valid
   }
   if (diff === 'hard') {
-    const hits = valid.filter((p) => p.teams.length >= 4 && !ICONIC_NAMES.has(p.name))
-    return hits.length >= 8 ? hits : valid.filter((p) => p.teams.length >= 4)
+    const minStops = isCfb ? 2 : 4
+    const hits = valid.filter((p) => p.teams.length >= minStops && !iconic.has(p.name))
+    return hits.length >= 8 ? hits : valid.filter((p) => p.teams.length >= (isCfb ? 3 : 4))
   }
-  const hits = valid.filter((p) => p.teams.length >= 3)
+  const hits = valid.filter((p) => p.teams.length >= (isCfb ? 2 : 3))
   return hits.length >= 12 ? hits : valid
 }
 
@@ -115,9 +166,13 @@ function initialsHint(name: string): string {
 }
 
 export default function CareerPathGame() {
+  const { league, isCfb } = useLeague()
   const { dir } = useTeamDirectory()
   const { user } = useAuth()
   const { stats, updateStats } = useGamesStats()
+
+  const legendsPool = isCfb ? CFB_TRANSFER_LEGENDS : GRID_LEGENDS
+  const historicPool = isCfb ? CFB_HISTORIC_PLAYERS : HISTORIC_PLAYERS
 
   const [difficulty, setDifficulty] = useState<Difficulty | null>(null)
   const [mode, setMode] = useState<'daily' | 'endless'>('daily')
@@ -133,12 +188,12 @@ export default function CareerPathGame() {
   const debouncedQ = useDebounced(q.trim(), 180)
 
   const target = useMemo<GridLegend | null>(() => {
-    const pool = poolForDifficulty(activeDiff)
+    const pool = poolForDifficulty(activeDiff, isCfb)
     if (pool.length === 0) return null
-    const seed = mode === 'daily' ? `career:${today}:${activeDiff}` : `career:endless:${activeDiff}:${nonce}`
+    const seed = mode === 'daily' ? `career:${league}:${today}:${activeDiff}` : `career:${league}:endless:${activeDiff}:${nonce}`
     const rng = createRng(seed)
     return pool[Math.floor(rng() * pool.length)]
-  }, [activeDiff, mode, today, nonce])
+  }, [activeDiff, isCfb, league, mode, today, nonce])
 
   const maxTries = maxTriesFor(activeDiff, target?.teams.length ?? 4)
   const targetNorm = target ? normalizeName(target.name) : ''
@@ -148,8 +203,8 @@ export default function CareerPathGame() {
 
   // Live ESPN search merged with all multi-team legends & historic stars so every player appears
   const searchQ = useQuery({
-    queryKey: ['career-path-search', debouncedQ],
-    queryFn: () => searchPlayers(debouncedQ),
+    queryKey: ['career-path-search', league, debouncedQ],
+    queryFn: () => searchPlayers(debouncedQ, league),
     enabled: Boolean(difficulty && !finished && debouncedQ.length >= 2),
     staleTime: 60_000,
   })
@@ -163,7 +218,7 @@ export default function CareerPathGame() {
 
     const resolveTargetPhoto = async () => {
       try {
-        const espnHits = await searchPlayers(target.name)
+        const espnHits = await searchPlayers(target.name, league)
         const exact =
           espnHits.find((h) => normalizeName(h.name) === normalizeName(target.name) && h.headshot) ??
           espnHits.find((h) => h.headshot)
@@ -183,15 +238,15 @@ export default function CareerPathGame() {
 
     void resolveTargetPhoto()
     return () => { cancelled = true }
-  }, [difficulty, target, photos])
+  }, [difficulty, target, photos, league])
 
   const guessedNorms = useMemo(() => new Set(guesses.map((g) => g.norm)), [guesses])
 
   const legendByNorm = useMemo(() => {
     const m = new Map<string, GridLegend>()
-    for (const l of GRID_LEGENDS) m.set(normalizeName(l.name), l)
+    for (const l of legendsPool) m.set(normalizeName(l.name), l)
     return m
-  }, [])
+  }, [legendsPool])
 
   const suggestions = useMemo<GuessOption[]>(() => {
     const raw = q.trim().toLowerCase()
@@ -211,15 +266,15 @@ export default function CareerPathGame() {
         id: p.id,
         norm,
         name: p.name,
-        pos: p.position || legend?.pos || 'NFL',
+        pos: p.position || legend?.pos || (isCfb ? 'CFB' : 'NFL'),
         teams: legend?.teams ?? [],
         headshot: p.headshot,
-        sub: [p.position || legend?.pos, p.teamAbbr || (legend ? `${legend.teams.length} teams` : 'Active')].filter(Boolean).join(' · '),
+        sub: [p.position || legend?.pos, p.teamAbbr || (legend ? `${legend.teams.length} ${isCfb ? 'schools' : 'teams'}` : 'Active')].filter(Boolean).join(' · '),
       })
     }
 
     // 2. Curated multi-team legends & active stars (punctuation-insensitive match so "aj brown" matches "A.J. Brown")
-    for (const l of GRID_LEGENDS) {
+    for (const l of legendsPool) {
       const norm = normalizeName(l.name)
       if (seen.has(norm) || guessedNorms.has(norm)) continue
       if (!norm.includes(normTerm) && !l.name.toLowerCase().includes(raw)) continue
@@ -231,14 +286,14 @@ export default function CareerPathGame() {
         pos: l.pos,
         teams: l.teams,
         headshot: photos[l.name],
-        sub: `${l.pos} · ${l.teams.length} NFL teams`,
+        sub: `${l.pos} · ${l.teams.length} ${isCfb ? 'CFB schools' : 'NFL teams'}`,
       })
       if (out.length >= 10) break
     }
 
-    // 3. Additional Hall-of-Fame legends from HISTORIC_PLAYERS
+    // 3. Additional Legends from HISTORIC_PLAYERS / CFB_HISTORIC_PLAYERS
     if (out.length < 10) {
-      for (const h of HISTORIC_PLAYERS) {
+      for (const h of historicPool) {
         const norm = normalizeName(h.name)
         if (seen.has(norm) || guessedNorms.has(norm)) continue
         if (!norm.includes(normTerm) && !h.name.toLowerCase().includes(raw)) continue
@@ -264,7 +319,7 @@ export default function CareerPathGame() {
         return aStarts - bStarts
       })
       .slice(0, 8)
-  }, [q, searchQ.data, guessedNorms, legendByNorm, photos])
+  }, [q, searchQ.data, guessedNorms, legendByNorm, legendsPool, historicPool, isCfb, photos])
 
   const reset = (nextMode: 'daily' | 'endless', bump = false) => {
     setMode(nextMode)
@@ -309,8 +364,8 @@ export default function CareerPathGame() {
     const stops = target.teams.map((id) => dir.get(id)?.team.abbr ?? '?').join(' → ')
     const boxes = guesses.slice().reverse().map((g) => (g.norm === targetNorm ? '🟩' : '🟥')).join('')
     const header = mode === 'daily'
-      ? `NFL Career Path (${DIFFICULTY_LABEL[activeDiff]}) · ${today}`
-      : `NFL Career Path (${DIFFICULTY_LABEL[activeDiff]})`
+      ? `${isCfb ? 'CFB Transfer Path' : 'NFL Career Path'} (${DIFFICULTY_LABEL[activeDiff]}) · ${today}`
+      : `${isCfb ? 'CFB Transfer Path' : 'NFL Career Path'} (${DIFFICULTY_LABEL[activeDiff]})`
     const ok = await copyShareText(
       `${header}\n${won ? `Solved in ${guesses.length}/${maxTries}` : `X/${maxTries}`}\n${boxes}\nPath: ${stops}`,
     )
@@ -320,19 +375,23 @@ export default function CareerPathGame() {
     }
   }
 
-  // Step 0: Difficulty Selector Gate (matches Guess the Player & NFL Grid)
+  // Step 0: Difficulty Selector Gate (matches Guess the Player & Grid)
   if (!difficulty) {
     return (
       <DifficultySelector
-        title="NFL Career Path"
-        subtitle="Trace a player’s chronological NFL franchise timeline and name the star before running out of tries."
-        options={CAREER_DIFF_OPTIONS}
+        title={isCfb ? 'CFB Transfer Path' : 'NFL Career Path'}
+        subtitle={
+          isCfb
+            ? 'Trace a player’s chronological college transfer portal timeline and name the star before running out of tries.'
+            : 'Trace a player’s chronological NFL franchise timeline and name the star before running out of tries.'
+        }
+        options={isCfb ? CFB_CAREER_DIFF_OPTIONS : CAREER_DIFF_OPTIONS}
         onSelect={startDifficulty}
       />
     )
   }
 
-  if (!target) return <p className="msg">Loading NFL career paths…</p>
+  if (!target) return <p className="msg">Loading {isCfb ? 'CFB transfer' : 'NFL career'} paths…</p>
 
   const wrongCount = guesses.filter((g) => g.norm !== targetNorm).length
   // Start with ONLY Team #1 revealed; each wrong guess reveals the next stop; win/finish reveals everything!
@@ -390,14 +449,14 @@ export default function CareerPathGame() {
               ? `✓ SOLVED IN ${guesses.length} ${guesses.length === 1 ? 'GUESS' : 'GUESSES'}`
               : lost
                 ? 'CAREER PATH REVEALED'
-                : `WHO PLAYED FOR THESE ${target.teams.length} FRANCHISES?`}
+                : `WHO PLAYED FOR THESE ${target.teams.length} ${isCfb ? 'SCHOOLS' : 'FRANCHISES'}?`}
           </span>
           <div className="cp-clues-row">
             <span className={`cp-clue-chip ${showPosHint ? 'on' : ''}`}>
               Pos: <b>{showPosHint ? target.pos : activeDiff === 'hard' ? 'Locked (2 misses)' : 'Locked (1 miss)'}</b>
             </span>
             <span className="cp-clue-chip on">
-              Revealed: <b className="num">{revealedStops}/{target.teams.length} teams</b>
+              Revealed: <b className="num">{revealedStops}/{target.teams.length} {isCfb ? 'schools' : 'teams'}</b>
             </span>
             <span className={`cp-clue-chip ${showInitialsHint ? 'on' : ''}`}>
               Initials: <b>{showInitialsHint ? initialsHint(target.name) : 'Locked (3 misses)'}</b>
@@ -462,8 +521,12 @@ export default function CareerPathGame() {
               className="prof-search cp-input"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Type any NFL player name (e.g. Randy Moss, AJ Brown, Baker Mayfield)…"
-              aria-label="Guess the NFL player"
+              placeholder={
+                isCfb
+                  ? 'Type any CFB player name (e.g. Joe Burrow, Caleb Williams, Jalen Hurts)…'
+                  : 'Type any NFL player name (e.g. Randy Moss, AJ Brown, Baker Mayfield)…'
+              }
+              aria-label={`Guess the ${isCfb ? 'CFB' : 'NFL'} player`}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && suggestions[0]) {
                   e.preventDefault()
@@ -484,7 +547,7 @@ export default function CareerPathGame() {
                     <small>{p.sub}</small>
                   </button>
                 ))}
-                {searchQ.isFetching && <p className="hint">Searching NFL players…</p>}
+                {searchQ.isFetching && <p className="hint">Searching {isCfb ? 'CFB' : 'NFL'} players…</p>}
                 {!searchQ.isFetching && suggestions.length === 0 && (
                   <p className="hint">No players found matching “{q.trim()}”.</p>
                 )}
@@ -507,7 +570,7 @@ export default function CareerPathGame() {
                   <b>{g.name}</b>
                   <span className={`cp-g-tag ${samePos ? 'ok' : ''}`}>{g.pos}</span>
                   <span className={`cp-g-tag ${sharedTeams > 0 || isHit ? 'ok' : ''}`}>
-                    {isHit ? '✓ Exact Match!' : `${sharedTeams} shared team${sharedTeams === 1 ? '' : 's'}`}
+                    {isHit ? '✓ Exact Match!' : `${sharedTeams} shared ${isCfb ? 'school' : 'team'}${sharedTeams === 1 ? '' : 's'}`}
                   </span>
                 </div>
               )
