@@ -2,30 +2,17 @@
 import type { Game, GameState, Leader, Side, Situation, Team } from './types.ts'
 
 /**
- * CFB schools whose default `500/` logo is pure black or near-black navy/maroon/green
- * (measured <25% visible pixels / <54 luminance on `#0e1013`), so they need ESPN's official
- * `500-dark/` variant while bright yellow/red/orange/blue logos stay in their authentic original colors.
+ * CFB schools whose default `500/` logo is genuinely black (`>= 50%` pure black pixels,
+ * making it invisible on `#0e1013`), so ONLY those switch to ESPN's `500-dark/` variant
+ * while all yellow, red, orange, blue, green, and purple logos keep their authentic original colors.
  */
 const DARK_CFB_LOGO_IDS = new Set([
-  '154',  // Wake Forest (pure black)
-  '2294', // Iowa (pure black -> bright gold Tigerhawk in 500-dark)
-  '213',  // Penn State (near-black navy)
-  '245',  // Texas A&M (near-black maroon)
-  '2440', // Nevada (near-black navy)
-  '25',   // Cal (near-black navy)
-  '242',  // Rice (dark navy)
-  '2306', // Kansas State (dark purple)
-  '328',  // Utah State (dark navy)
-  '277',  // West Virginia (dark navy -> bright gold WV in 500-dark)
-  '127',  // Michigan State (dark green -> crisp white Spartan in 500-dark)
-  '2628', // TCU (dark purple)
-  '2429', // Charlotte (dark green)
-  '239',  // Baylor (dark green -> bright gold BU in 500-dark)
-  '2132', // Cincinnati (black C-Paw)
-  '2579', // South Carolina (black block C)
-  '2117', // Central Michigan (dark maroon)
-  '2032', // Arkansas State (mostly black)
-  '204',  // Oregon State (black beaver)
+  '154',  // Wake Forest (100% black)
+  '2294', // Iowa (100% black -> gold Tigerhawk in 500-dark)
+  '2132', // Cincinnati (80% black)
+  '204',  // Oregon State (61% black)
+  '2032', // Arkansas State (60% black)
+  '2579', // South Carolina (51% black)
 ])
 
 function isDarkCfbLogoUrl(url: string): boolean {
