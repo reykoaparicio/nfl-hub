@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { getActiveLeague, type LeagueId } from '../lib/league.ts'
 import { get, leadersBase } from './client.ts'
+import { pickDarkLogo } from './mappers.ts'
 import type { LeaderCategory, LeaderEntry } from './types.ts'
 
 const WANT: Record<string, { title: string; group: LeaderCategory['group'] }> = {
@@ -51,7 +52,7 @@ export async function fetchLeaders(league: LeagueId = getActiveLeague()): Promis
             id: String(t.id ?? ''),
             abbr: t.abbreviation ?? '',
             name: t.displayName ?? t.name ?? '',
-            logo: t.logos?.[0]?.href ?? t.logo ?? '',
+            logo: pickDarkLogo(t),
             color: t.color ? `#${t.color}` : '#555',
           },
         }

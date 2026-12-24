@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { getActiveLeague, type LeagueId } from '../lib/league.ts'
 import { get, siteBase } from './client.ts'
+import { pickDarkLogo } from './mappers.ts'
 import type { InjuryItem } from './types.ts'
 
 function extractPlayerId(athlete: any): string | undefined {
@@ -17,7 +18,7 @@ export async function fetchInjuries(league: LeagueId = getActiveLeague()): Promi
       teamId: String(t.id ?? ''),
       teamName: t.displayName ?? '',
       teamAbbr: i.athlete?.team?.abbreviation,
-      teamLogo: i.athlete?.team?.logos?.[0]?.href,
+      teamLogo: pickDarkLogo(i.athlete?.team) || undefined,
       playerId: extractPlayerId(i.athlete),
       headshot: i.athlete?.headshot?.href,
       name: i.athlete?.displayName ?? '',

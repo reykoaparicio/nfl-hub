@@ -755,7 +755,7 @@
   border-bottom: 1px solid #ffffff0d;
   box-sizing: border-box;
 }
-.slot-item img { flex: none; filter: drop-shadow(0 3px 8px #0008); }
+.slot-item img { flex: none; filter: drop-shadow(0 0 1px rgba(255, 255, 255, .75)) drop-shadow(0 3px 8px #0008); }
 .slot-item-txt { min-width: 0; text-align: left; }
 .slot-item-txt b { display: block; font-size: 1.2rem; font-weight: 900; letter-spacing: .03em; line-height: 1.1; }
 .slot-item-txt span {
@@ -3234,7 +3234,7 @@
   justify-items: center;
   gap: 2px;
 }
-.bs-gauge-inner img { object-fit: contain; filter: drop-shadow(0 3px 8px #000a); }
+.bs-gauge-inner img { object-fit: contain; filter: drop-shadow(0 0 1px rgba(255, 255, 255, .75)) drop-shadow(0 3px 8px #000a); }
 .bs-gauge-inner small { font-size: .62rem; font-weight: 900; color: #dce3ec; }
 
 /* Illuminated Glass Trophy Case */

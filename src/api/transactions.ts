@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { getActiveLeague, type LeagueId } from '../lib/league.ts'
 import { get, siteBase } from './client.ts'
+import { pickDarkLogo } from './mappers.ts'
 import type { TransactionItem } from './types.ts'
 
 export async function fetchTransactions(league: LeagueId = getActiveLeague()): Promise<TransactionItem[]> {
@@ -12,7 +13,7 @@ export async function fetchTransactions(league: LeagueId = getActiveLeague()): P
     team: {
       id: String(t.team?.id ?? ''),
       abbr: t.team?.abbreviation ?? '',
-      logo: t.team?.logos?.[0]?.href ?? '',
+      logo: pickDarkLogo(t.team),
     },
   }))
 }

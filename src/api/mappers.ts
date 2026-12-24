@@ -1,11 +1,36 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { Game, GameState, Leader, Side, Situation, Team } from './types.ts'
 
+/**
+ * Converts a light-background ESPN team logo URL (`.../500/...`) to ESPN's official
+ * dark-background variant (`.../500-dark/...`) so dark/black logos stay clearly visible.
+ */
+export function toDarkLogoUrl(url?: string): string {
+  if (!url) return ''
+  return url.replace(
+    /\/i\/teamlogos\/(ncaa|nfl)\/500\/(?!scoreboard\/)/i,
+    '/i/teamlogos/$1/500-dark/',
+  )
+}
+
+/** Picks the best dark-background logo from an ESPN team object (`logos[]` or `logo`). */
+export function pickDarkLogo(t: any): string {
+  if (!t) return ''
+  const logos: any[] = Array.isArray(t.logos) ? t.logos : []
+  const darkFull =
+    logos.find((l) => Array.isArray(l?.rel) && l.rel.includes('dark') && !l.rel.includes('scoreboard')) ??
+    logos.find((l) => Array.isArray(l?.rel) && l.rel.includes('primary_logo_on_black_color')) ??
+    logos.find((l) => Array.isArray(l?.rel) && l.rel.includes('dark'))
+  if (darkFull?.href) return darkFull.href
+  const fallback: string = t.logo ?? logos[0]?.href ?? ''
+  return toDarkLogoUrl(fallback)
+}
+
 export const mapTeam = (t: any): Team => ({
   id: t.id,
   abbr: t.abbreviation ?? t.abbr,
   name: t.displayName ?? t.name,
-  logo: t.logo ?? t.logos?.[0]?.href ?? '',
+  logo: pickDarkLogo(t),
   color: t.color ? `#${t.color}` : '#555',
 })
 

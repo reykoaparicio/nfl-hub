@@ -105,7 +105,6 @@ export async function fetchCfbRankings(): Promise<PollRanking[]> {
         displayName: r.team?.nickname
           ? `${r.team.location ?? ''} ${r.team.name ?? ''}`.trim()
           : r.team?.displayName ?? r.team?.location ?? r.team?.name ?? '',
-        logo: r.team?.logo ?? r.team?.logos?.[0]?.href ?? '',
       }),
     })),
   }))

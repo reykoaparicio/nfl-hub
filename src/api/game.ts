@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { getActiveLeague, type LeagueId } from '../lib/league.ts'
 import { get, siteBase } from './client.ts'
-import { mapGame } from './mappers.ts'
+import { mapGame, pickDarkLogo, toDarkLogoUrl } from './mappers.ts'
 import type {
   Drive,
   GameDetail,
@@ -71,7 +71,7 @@ export async function fetchGame(id: string, league: LeagueId = getActiveLeague()
   const scoring: ScoringPlay[] = (j.scoringPlays ?? []).map((p: any) => ({
     id: p.id,
     teamAbbr: p.team.abbreviation,
-    teamLogo: p.team.logo,
+    teamLogo: toDarkLogoUrl(p.team.logo),
     type: p.type.text,
     text: p.text,
     period: p.period.number,
@@ -105,7 +105,7 @@ export async function fetchGame(id: string, league: LeagueId = getActiveLeague()
   const drives: Drive[] = rawDrives.map((d: any) => ({
     id: d.id,
     teamAbbr: d.team?.abbreviation ?? '',
-    teamLogo: d.team?.logos?.[0]?.href ?? '',
+    teamLogo: pickDarkLogo(d.team),
     summary: d.description ?? '',
     result: d.displayResult ?? d.result ?? '',
     plays: (d.plays ?? []).map((p: any) => {
@@ -234,7 +234,7 @@ export async function fetchGame(id: string, league: LeagueId = getActiveLeague()
       week: Number(e.week ?? 0),
       atVs: e.atVs ?? 'vs',
       oppAbbr: e.opponent?.abbreviation ?? e.opponent?.displayName ?? '',
-      oppLogo: e.opponent?.logo ?? e.opponent?.logos?.[0]?.href,
+      oppLogo: pickDarkLogo(e.opponent) || undefined,
       score: e.score ?? '',
       result: e.gameResult === 'W' || e.gameResult === 'L' || e.gameResult === 'T' ? e.gameResult : '',
     }))

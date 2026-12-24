@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { getActiveLeague, type LeagueId } from '../lib/league.ts'
 import { get, webBase } from './client.ts'
+import { pickDarkLogo, toDarkLogoUrl } from './mappers.ts'
 import type { GameLog, GameLogRow, PlayerProfile, StatCategory } from './types.ts'
 
 const athleteBase = (league: LeagueId) => `${webBase(league)}/athletes`
@@ -29,7 +30,7 @@ export async function fetchPlayer(id: string, league: LeagueId = getActiveLeague
           id: a.team.id,
           name: a.team.displayName,
           abbr: a.team.abbreviation ?? '',
-          logo: a.team.logos?.[0]?.href,
+          logo: pickDarkLogo(a.team),
           color: a.team.color ? `#${a.team.color}` : '#555',
           altColor: a.team.alternateColor ? `#${a.team.alternateColor}` : undefined,
         }
@@ -92,7 +93,7 @@ export async function fetchGameLog(id: string, league: LeagueId = getActiveLeagu
         week: meta.week ?? 0,
         date: meta.gameDate,
         atVs: meta.atVs,
-        opp: { abbr: meta.opponent?.abbreviation ?? '', logo: meta.opponent?.logo ?? '' },
+        opp: { abbr: meta.opponent?.abbreviation ?? '', logo: toDarkLogoUrl(meta.opponent?.logo ?? '') },
         result: meta.gameResult ?? '',
         score: meta.score ?? '',
         stats: e.stats,
