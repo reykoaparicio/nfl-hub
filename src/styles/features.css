@@ -2250,3 +2250,38 @@
 .cfb-mini-link small { color: var(--mute); font-size: .75rem; }
 .cfb-mini-rk { width: 20px; text-align: right; font-weight: 800; color: var(--mute); font-size: .76rem; }
 .cfb-mini-rk.in { color: var(--accent); }
+
+/* ---- Compare Historic Legends Picker & Badges ---- */
+.cmp-pick-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-bottom: 8px;
+}
+.cmp-pick-title { font-size: .78rem; font-weight: 700; color: var(--mute); text-transform: uppercase; letter-spacing: .06em; }
+.cmp-scope-seg button { font-size: .7rem !important; padding: 3px 8px !important; }
+.cmp-qhead-leg { display: block; margin-top: 10px; color: #f5c542 !important; }
+.cmp-qchip-leg {
+  border-color: #f5c54255 !important;
+  color: #ffe394 !important;
+  background: #f5c54212 !important;
+}
+.cmp-qchip-leg:hover {
+  border-color: #f5c542aa !important;
+  background: #f5c54224 !important;
+}
+.cmp-leg-badge {
+  background: #f5c54224 !important;
+  color: #f5c542 !important;
+  border: 1px solid #f5c54266;
+  font-size: .62rem !important;
+  font-weight: 800;
+}
+.cmp-name-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cmp-leg-pill {
+  display: inline-flex; align-items: center;
+  padding: 2px 6px; border-radius: 999px;
+  font-size: .62rem; font-weight: 800; letter-spacing: .06em;
+  background: #f5c54222; color: #f5c542; border: 1px solid #f5c54255;
+}
+.cmp-leg-pill.sm { margin-right: 6px; padding: 1px 5px; font-size: .58rem; }
+.cmp-legacy-card { border-color: #f5c54244; }
+.cmp-legacy-card .statrow.head span:nth-child(2) { color: #f5c542; }

@@ -3,18 +3,63 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { searchPlayers, type PlayerProfile } from '../../api'
 import Tabs from '../../components/Tabs'
+import { useTeamDirectory } from '../../hooks/useTeamDirectory'
 import { readableColor } from '../../lib/color'
 import { exportComparePng } from '../../lib/exportCard'
 import { unlockAchievement } from '../../lib/achievements'
 import { useLeague } from '../../lib/league'
 import { useAuth } from '../auth/authContext'
+import { fetchLegendPhotos } from '../games/legendPhotos'
 import { usePlayer } from '../player/usePlayer'
 import { useScoreboard } from '../scores/useScoreboard'
+import {
+  findHistoricCompareById,
+  getHistoricComparePool,
+  historicToPlayerProfile,
+  isHistoricCompareId,
+  type HistoricCompareEntry,
+} from './historicCompareData'
 import TeamCompare from './TeamCompare'
 
 const LOWER_IS_BETTER = new Set(['INT', 'FUM', 'SACKED'])
-const QUICK_STARS_NFL = ['Josh Allen', 'Lamar Jackson', 'Brock Purdy', 'Patrick Mahomes', 'Justin Jefferson', 'Saquon Barkley']
-const QUICK_STARS_CFB = ['Arch Manning', 'Jeremiah Smith', 'Ryan Williams', 'Drew Allar', 'Garrett Nussmeier', 'Caleb Downs']
+const QUICK_STARS_NFL = ['Josh Allen', 'Lamar Jackson', 'Patrick Mahomes', 'Justin Jefferson', 'Saquon Barkley']
+const QUICK_STARS_CFB = ['Arch Manning', 'Jeremiah Smith', 'Ryan Williams', 'Drew Allar', 'Caleb Downs']
+const QUICK_LEGENDS_NFL = ['hist:nfl:tom-brady', 'hist:nfl:peyton-manning', 'hist:nfl:jerry-rice', 'hist:nfl:barry-sanders', 'hist:nfl:lawrence-taylor', 'hist:nfl:randy-moss']
+const QUICK_LEGENDS_CFB = ['hist:cfb:joe-burrow-lsu', 'hist:cfb:cam-newton-aub', 'hist:cfb:tim-tebow', 'hist:cfb:barry-sanders-okst', 'hist:cfb:devonta-smith-ala', 'hist:cfb:charles-woodson-mich']
+
+const cleanPhotoName = (name: string) => name.replace(/\s*\([^)]*\)\s*/g, '').trim()
+
+function useComparePlayer(id: string) {
+  const { dir } = useTeamDirectory()
+  const isHist = isHistoricCompareId(id)
+  const entry = useMemo(() => (isHist ? findHistoricCompareById(id) : undefined), [isHist, id])
+  const liveQ = usePlayer(isHist ? '' : id)
+
+  const photoQ = useQuery({
+    queryKey: ['hist-compare-photo', entry?.id ?? ''],
+    queryFn: async () => {
+      if (!entry) return undefined
+      const baseName = cleanPhotoName(entry.name)
+      const map = await fetchLegendPhotos([{ name: baseName, pos: entry.position }])
+      return map.get(baseName)
+    },
+    enabled: Boolean(entry),
+    staleTime: 600_000,
+  })
+
+  const data = useMemo<PlayerProfile | undefined>(() => {
+    if (!isHist) return liveQ.data
+    if (!entry) return undefined
+    const teamLogo = dir.get(entry.teamId)?.team.logo
+    return historicToPlayerProfile(entry, photoQ.data, teamLogo)
+  }, [isHist, liveQ.data, entry, dir, photoQ.data])
+
+  return {
+    data,
+    historic: entry,
+    isLoading: isHist ? false : liveQ.isLoading,
+  }
+}
 
 function useDebounced(value: string, ms: number): string {
   const [v, setV] = useState(value)
@@ -208,6 +253,8 @@ function evaluateComparison(a?: PlayerProfile, b?: PlayerProfile): Verdict {
   return { rows, winsA, winsB, ties, compared, winner, tier, biggestEdge }
 }
 
+type PickerScope = 'all' | 'active' | 'legends'
+
 function PlayerPickerCard({
   slotLabel,
   otherId,
@@ -219,31 +266,69 @@ function PlayerPickerCard({
 }) {
   const { league, isCfb } = useLeague()
   const [query, setQuery] = useState('')
+  const [scope, setScope] = useState<PickerScope>('all')
   const debounced = useDebounced(query.trim(), 200)
   const searchQ = useQuery({
     queryKey: ['search-players', league, debounced],
     queryFn: () => searchPlayers(debounced, league),
-    enabled: debounced.length >= 2,
+    enabled: scope !== 'legends' && debounced.length >= 2,
     staleTime: 60_000,
   })
+
+  const historicPool = useMemo(() => getHistoricComparePool(league), [league])
   const quickStars = isCfb ? QUICK_STARS_CFB : QUICK_STARS_NFL
+  const quickLegendIds = isCfb ? QUICK_LEGENDS_CFB : QUICK_LEGENDS_NFL
+  const quickLegends = useMemo(
+    () =>
+      quickLegendIds
+        .map((id) => findHistoricCompareById(id))
+        .filter((x): x is HistoricCompareEntry => Boolean(x && x.id !== otherId)),
+    [quickLegendIds, otherId],
+  )
+
+  const matchingLegends = useMemo(() => {
+    const term = query.trim().toLowerCase()
+    const base = historicPool.filter((h) => h.id !== otherId)
+    if (!term) return scope === 'legends' ? base : []
+    return base.filter((h) =>
+      `${h.name} ${h.teamAbbr} ${h.teamName} ${h.position} ${h.eraLabel}`.toLowerCase().includes(term),
+    )
+  }, [historicPool, otherId, query, scope])
+
+  const liveHits = useMemo(
+    () => (scope === 'legends' ? [] : (searchQ.data ?? []).filter((hit) => hit.id !== otherId).slice(0, 6)),
+    [scope, searchQ.data, otherId],
+  )
+
+  const showBrowseList = scope === 'legends' || debounced.length >= 2
 
   return (
     <div className="card cmp-slot picker">
-      <label className="cmp-pick-lbl">
-        <span>{slotLabel}</span>
-        <input
-          type="search"
-          className="prof-search cmp-input"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={isCfb ? 'Search any CFB player…' : 'Search any NFL player…'}
-        />
-      </label>
+      <div className="cmp-pick-head">
+        <span className="cmp-pick-title">{slotLabel}</span>
+        <div className="seg cmp-scope-seg" role="group" aria-label="Filter player pool">
+          <button type="button" className={scope === 'all' ? 'on' : ''} onClick={() => setScope('all')}>All</button>
+          <button type="button" className={scope === 'active' ? 'on' : ''} onClick={() => setScope('active')}>Active</button>
+          <button type="button" className={scope === 'legends' ? 'on' : ''} onClick={() => setScope('legends')}>Legends</button>
+        </div>
+      </div>
 
-      {debounced.length < 2 ? (
+      <input
+        type="search"
+        className="prof-search cmp-input"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder={
+          scope === 'legends'
+            ? (isCfb ? 'Filter CFB legends (Burrow, Tebow, Barry)…' : 'Filter NFL legends (Brady, Rice, LT)…')
+            : (isCfb ? 'Search active CFB stars or legends…' : 'Search active NFL stars or legends…')
+        }
+        aria-label={slotLabel}
+      />
+
+      {!showBrowseList ? (
         <div className="cmp-quick">
-          <small>Quick search</small>
+          <small>Active stars</small>
           <div className="cmp-quick-chips">
             {quickStars.map((name) => (
               <button key={name} type="button" className="cmp-qchip" onClick={() => setQuery(name)}>
@@ -251,23 +336,50 @@ function PlayerPickerCard({
               </button>
             ))}
           </div>
+          {scope !== 'active' && quickLegends.length > 0 && (
+            <>
+              <small className="cmp-qhead-leg">★ Historic legends</small>
+              <div className="cmp-quick-chips">
+                {quickLegends.map((leg) => (
+                  <button
+                    key={leg.id}
+                    type="button"
+                    className="cmp-qchip cmp-qchip-leg"
+                    onClick={() => onSelect(leg.id)}
+                  >
+                    {leg.name}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
         </div>
       ) : (
         <div className="cmp-hits">
-          {searchQ.isFetching && <p className="hint">Searching…</p>}
-          {!searchQ.isFetching && (searchQ.data?.length ?? 0) === 0 && (
-            <p className="hint">No players found.</p>
-          )}
-          {(searchQ.data ?? [])
-            .filter((hit) => hit.id !== otherId)
-            .slice(0, 8)
-            .map((hit) => (
-              <button key={hit.id} type="button" className="hit" onClick={() => onSelect(hit.id)}>
-                {hit.headshot ? <img src={hit.headshot} alt="" width={28} height={28} className="cmp-hit-img" /> : <span className="noimg" />}
-                <b>{hit.name}</b>
-                <small>{[hit.position, hit.teamAbbr].filter(Boolean).join(' · ')}</small>
+          {scope !== 'active' &&
+            matchingLegends.slice(0, scope === 'legends' ? 24 : 6).map((leg) => (
+              <button key={leg.id} type="button" className="hit cmp-hit-leg" onClick={() => onSelect(leg.id)}>
+                <span className="hit-badge cmp-leg-badge">HOF</span>
+                <b>{leg.name}</b>
+                <small>{[leg.position, leg.teamAbbr, leg.eraLabel].filter(Boolean).join(' · ')}</small>
               </button>
             ))}
+
+          {scope !== 'legends' && searchQ.isFetching && liveHits.length === 0 && (
+            <p className="hint">Searching active players…</p>
+          )}
+
+          {liveHits.map((hit) => (
+            <button key={hit.id} type="button" className="hit" onClick={() => onSelect(hit.id)}>
+              {hit.headshot ? <img src={hit.headshot} alt="" width={28} height={28} className="cmp-hit-img" /> : <span className="noimg" />}
+              <b>{hit.name}</b>
+              <small>{[hit.position, hit.teamAbbr].filter(Boolean).join(' · ')}</small>
+            </button>
+          ))}
+
+          {!searchQ.isFetching && liveHits.length === 0 && matchingLegends.length === 0 && (
+            <p className="hint">No players found.</p>
+          )}
         </div>
       )}
     </div>
@@ -282,6 +394,7 @@ function SelectedPreviewCard({
   onClear: () => void
 }) {
   const color = readableColor(player.team?.color ?? '#555')
+  const isHist = isHistoricCompareId(player.id)
   return (
     <div
       className="card cmp-slot filled"
@@ -298,13 +411,20 @@ function SelectedPreviewCard({
           {player.headshot ? <img src={player.headshot} alt={player.name} /> : <span>{player.jersey || player.name.slice(0, 2)}</span>}
         </div>
         <div className="cmp-slot-meta">
-          <Link to={`/player/${player.id}`} className="cmp-pname">{player.name}</Link>
+          <div className="cmp-name-row">
+            {isHist ? (
+              <span className="cmp-pname">{player.name}</span>
+            ) : (
+              <Link to={`/player/${player.id}`} className="cmp-pname">{player.name}</Link>
+            )}
+            {isHist && <span className="cmp-leg-pill">LEGEND</span>}
+          </div>
           <small>{[player.jersey && `#${player.jersey}`, player.position, player.team?.name].filter(Boolean).join(' · ')}</small>
         </div>
         <button type="button" className="prof-outline-btn cmp-chg" onClick={onClear}>Change</button>
       </div>
       <div className="cmp-slot-facts">
-        {[player.height, player.weight, player.age != null && `Age ${player.age}`, player.experience].filter(Boolean).join(' · ')}
+        {[player.summaryTitle && isHist ? player.summaryTitle : null, player.height, player.weight, player.age != null && `Age ${player.age}`, player.experience].filter(Boolean).join(' · ')}
       </div>
     </div>
   )
@@ -327,6 +447,7 @@ function FighterColumn({
   onChange: () => void
   onSwap: () => void
 }) {
+  const isHist = isHistoricCompareId(p.id)
   return (
     <div className={`sd-side ${status}`}>
       {p.team?.logo && <img src={p.team.logo} alt="" className="sd-logo-wm" aria-hidden="true" />}
@@ -362,8 +483,15 @@ function FighterColumn({
       </div>
 
       <div className="sd-player">
-        <Link to={`/player/${p.id}`} className="sd-name">{p.name}</Link>
-        <small>{[p.jersey && `#${p.jersey}`, p.position, p.team?.abbr].filter(Boolean).join(' · ')}</small>
+        {isHist ? (
+          <span className="sd-name">{p.name}</span>
+        ) : (
+          <Link to={`/player/${p.id}`} className="sd-name">{p.name}</Link>
+        )}
+        <small>
+          {isHist && <span className="cmp-leg-pill sm">LEGEND</span>}
+          {[p.jersey && `#${p.jersey}`, p.position, p.team?.abbr].filter(Boolean).join(' · ')}
+        </small>
       </div>
 
       <div className="sd-tally-row">
@@ -514,6 +642,8 @@ function ShowdownHero({
 function ComparisonBody({
   a,
   b,
+  histA,
+  histB,
   v,
   onChangeA,
   onChangeB,
@@ -521,6 +651,8 @@ function ComparisonBody({
 }: {
   a: PlayerProfile
   b: PlayerProfile
+  histA?: HistoricCompareEntry
+  histB?: HistoricCompareEntry
   v: Verdict
   onChangeA: () => void
   onChangeB: () => void
@@ -528,6 +660,23 @@ function ComparisonBody({
 }) {
   const colorA = readableColor(a.team?.color ?? '#2ee59d')
   const colorB = readableColor(b.team?.color ?? '#5ab0ff')
+
+  const seasonHeader =
+    histA && histB
+      ? 'Peak Season Comparison'
+      : histA || histB
+        ? 'Peak Legend vs Current Season'
+        : a.summaryTitle || b.summaryTitle || 'Season stats'
+
+  const legacyRows: [string, string, string][] =
+    histA || histB
+      ? [
+          ['Season Compared', histA?.eraLabel ?? (a.summaryTitle || 'Current Season'), histB?.eraLabel ?? (b.summaryTitle || 'Current Season')],
+          ['Championships', histA?.legacy.titles ?? 'Active Career', histB?.legacy.titles ?? 'Active Career'],
+          ['Major Honors', histA?.legacy.accolades ?? (a.status || 'Active'), histB?.legacy.accolades ?? (b.status || 'Active')],
+          ['Career Totals', histA?.legacy.careerTotals ?? 'In Progress', histB?.legacy.careerTotals ?? 'In Progress'],
+        ]
+      : []
 
   const vitals: [string, string, string][] = [
     ['Position', a.positionName || a.position || '–', b.positionName || b.position || '–'],
@@ -547,7 +696,7 @@ function ComparisonBody({
         <section className="card statpanel cmp-panel">
           <div className="stat-teams">
             <span style={{ color: colorA }}>{a.name}</span>
-            <span className="cmp-season-lbl">{a.summaryTitle || b.summaryTitle || 'Season stats'}</span>
+            <span className="cmp-season-lbl">{seasonHeader}</span>
             <span style={{ color: colorB }}>{b.name}</span>
           </div>
 
@@ -614,6 +763,23 @@ function ComparisonBody({
         </section>
       )}
 
+      {legacyRows.length > 0 && (
+        <section className="card list cmp-legacy-card">
+          <div className="statrow head">
+            <span style={{ color: colorA }}>{a.name}</span>
+            <span>★ Legacy &amp; Career Resume</span>
+            <span style={{ color: colorB }}>{b.name}</span>
+          </div>
+          {legacyRows.map(([lbl, va, vb]) => (
+            <div className="statrow" key={lbl}>
+              <span>{va}</span>
+              <span className="lbl">{lbl}</span>
+              <span>{vb}</span>
+            </div>
+          ))}
+        </section>
+      )}
+
       <section className="card list">
         <div className="statrow head">
           <span style={{ color: colorA }}>{a.name}</span>
@@ -673,8 +839,8 @@ export default function ComparePage() {
     setParams(next, { replace: true })
   }
 
-  const qa = usePlayer(mode === 'players' ? idA : '')
-  const qb = usePlayer(mode === 'players' ? idB : '')
+  const qa = useComparePlayer(mode === 'players' ? idA : '')
+  const qb = useComparePlayer(mode === 'players' ? idB : '')
   const board = useScoreboard()
 
   const verdict = useMemo(
@@ -747,7 +913,7 @@ export default function ComparePage() {
           <p className="bk-sub">
             {mode === 'teams'
               ? 'Head-to-head team records, scoring, and season splits.'
-              : 'Head-to-head season stats, NFL rankings, and vitals.'}
+              : 'Head-to-head stats, rankings, and vitals — active stars & all-time legends.'}
           </p>
         </div>
         <div className="bk-actions">
@@ -772,6 +938,8 @@ export default function ComparePage() {
         <ComparisonBody
           a={qa.data}
           b={qb.data}
+          histA={qa.historic}
+          histB={qb.historic}
           v={verdict}
           onChangeA={() => setSlot('a', '')}
           onChangeB={() => setSlot('b', '')}
