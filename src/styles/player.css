@@ -1,0 +1,239 @@
+/* ---- full-page player profile sticker background ---- */
+.player-page-content {
+  position: relative;
+  z-index: 2;
+}
+
+.city-page-bg {
+  position: fixed;
+  inset: 64px 0 0 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.page-sticker {
+  position: absolute;
+  display: block;
+  pointer-events: auto;
+  transform: rotate(var(--rot, 0deg));
+  transition: transform .22s ease, opacity .22s ease, filter .22s ease;
+  cursor: default;
+}
+
+.city-sticker.page-sticker {
+  opacity: .56;
+  filter: drop-shadow(0 8px 16px #000a);
+}
+.city-sticker.page-sticker.tier-inner {
+  opacity: .38;
+}
+.city-sticker.page-sticker .stk-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.city-sticker.page-sticker:hover {
+  opacity: .96;
+  z-index: 4;
+  transform: rotate(0deg) scale(1.12);
+  filter: drop-shadow(0 12px 22px #000c);
+}
+
+.city-stamp.page-sticker {
+  display: grid;
+  text-align: center;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: #12151be6;
+  border: 2px solid #f4f6f9;
+  opacity: .64;
+  user-select: none;
+}
+.city-stamp.page-sticker:hover {
+  opacity: .98;
+  z-index: 4;
+  transform: rotate(0deg) scale(1.08);
+}
+.city-stamp small {
+  font-size: .56rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  line-height: 1.2;
+}
+.city-stamp b {
+  font-size: .8rem;
+  font-weight: 900;
+  letter-spacing: .08em;
+  color: #f4f6f9;
+  line-height: 1.25;
+}
+
+/* ---- boosted player profile header ---- */
+.player-head {
+  position: relative;
+  overflow: hidden;
+  padding: 22px;
+  gap: 20px;
+}
+
+.ph-fg {
+  position: relative;
+  z-index: 2;
+}
+
+.jersey-wm {
+  position: absolute;
+  right: 18px;
+  bottom: -26px;
+  font-size: 7.4rem;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: -.05em;
+  line-height: 1;
+  color: #fff;
+  opacity: .06;
+  user-select: none;
+  pointer-events: none;
+}
+
+.ph-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ph-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: .7rem;
+  font-weight: 700;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #123d2b99;
+  color: var(--accent);
+  border: 1px solid #2ee59d44;
+}
+.ph-status.warn {
+  background: #5a431acc;
+  color: #ffcf7a;
+  border-color: #ffcf7a44;
+}
+.ph-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.ph-sub {
+  margin: 6px 0 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.ph-team-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 6px;
+  border-radius: 999px;
+  background: #0e101388;
+  border: 1px solid #ffffff1c;
+  font-size: .82rem;
+  font-weight: 600;
+  color: var(--text);
+  transition: border-color .15s, background .15s;
+}
+.ph-team-pill:hover {
+  border-color: var(--accent);
+  background: #0e1013cc;
+}
+
+.ph-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ph-pill {
+  font-size: .75rem;
+  color: #cfd5df;
+  background: #0e101378;
+  border: 1px solid #ffffff16;
+  border-radius: 8px;
+  padding: 3px 9px;
+  backdrop-filter: blur(4px);
+}
+
+/* ---- overview stat tiles, recent form & bio polish ---- */
+.tile {
+  border-top: 2px solid var(--line);
+  transition: border-color .15s, transform .15s;
+}
+.tile-top {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 8%, var(--card)), var(--card));
+}
+.tile small.rank-hot {
+  display: inline-block;
+  margin-top: 2px;
+  font-weight: 700;
+}
+
+.sec-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 24px 0 10px;
+}
+.sec-row .section {
+  margin: 0;
+}
+.form-dots {
+  display: flex;
+  gap: 4px;
+}
+.form-dots .wl {
+  width: 20px;
+  height: 20px;
+  font-size: .66rem;
+}
+
+.bio-team {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.bio-team:hover b {
+  color: var(--accent);
+}
+
+@media (max-width: 1240px) {
+  .page-sticker.tier-inner {
+    opacity: .22;
+  }
+  .city-sticker.page-sticker {
+    opacity: .36;
+  }
+  .city-stamp.page-sticker {
+    opacity: .42;
+  }
+}
+
+@media (max-width: 900px) {
+  .page-sticker.tier-inner {
+    display: none;
+  }
+  .city-sticker.page-sticker {
+    opacity: .22;
+  }
+  .city-stamp.page-sticker {
+    opacity: .26;
+    transform: rotate(var(--rot, 0deg)) scale(.85);
+  }
+}

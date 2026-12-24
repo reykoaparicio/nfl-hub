@@ -1,0 +1,117 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: users
+// Document ID: {userId} (must match Firebase Auth request.auth.uid)
+// Access: Strictly private to the owning authenticated user (read/create/update/delete).
+//         No cross-user reads, no collection listing, no subcollections.
+// Fields:
+//   - prefs: map (optional) - user display and team preferences
+//       - favoriteTeamId: string | null (optional, max 32 chars when string)
+//       - showCityStickers: bool (optional)
+//       - matchTeamAccent: bool (optional)
+//   - achievements: map (optional, max 60 keys)
+//       - keyed by achievement ID strings -> { id: string, unlockedAt: string, detail?: string }
+//   - picks: map (optional, max 350 keys)
+//       - keyed by gameId strings -> teamId strings
+//   - pickOutcomes: map (optional, max 350 keys)
+//       - keyed by gameId strings -> { weekLabel: string, won: bool, date: string }
+//   - bracket: map (optional, max 20 keys)
+//       - keyed by matchupId strings -> teamId strings
+//   - updatedAt: timestamp (required) - last cloud sync timestamp
+//
+// Note on CEL limitations:
+//   Cloud Firestore Security Rules do not support loops or comprehensions over
+//   dynamic map keys/values. The rules enforce strict top-level schema allow-listing,
+//   strict key/type/length validation for `prefs`, map type and key-count caps for
+//   `achievements`, `picks`, `pickOutcomes`, and `bracket`, and `timestamp` type for
+//   `updatedAt`.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request comes from an authenticated Firebase user
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the path identified by userId
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Enforce strict top-level field allow-list (no extraneous fields)
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    // Ensure required top-level fields are present
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    // Validate a dynamic map field and bound its key count
+    function isValidMapWithMaxKeys(value, maxKeys) {
+      return value is map && value.size() <= maxKeys;
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update)
+    // ===============================================================
+
+    // Validate the `prefs` map structure, types, and string length limits
+    function isValidPrefs(prefs) {
+      return prefs is map
+        && prefs.keys().hasOnly(['favoriteTeamId', 'showCityStickers', 'matchTeamAccent'])
+        && (!('favoriteTeamId' in prefs)
+            || prefs.favoriteTeamId == null
+            || (prefs.favoriteTeamId is string && prefs.favoriteTeamId.size() <= 32))
+        && (!('showCityStickers' in prefs) || prefs.showCityStickers is bool)
+        && (!('matchTeamAccent' in prefs) || prefs.matchTeamAccent is bool);
+    }
+
+    // Validate the `/users/{userId}` sync document on create and update
+    function isValidUserSyncDoc(data) {
+      return hasOnlyAllowedFields(data, [
+          'prefs',
+          'achievements',
+          'picks',
+          'pickOutcomes',
+          'bracket',
+          'updatedAt'
+        ])
+        && hasRequiredFields(data, ['updatedAt'])
+        && data.updatedAt is timestamp
+        && (!('prefs' in data) || isValidPrefs(data.prefs))
+        && (!('achievements' in data) || isValidMapWithMaxKeys(data.achievements, 60))
+        && (!('picks' in data) || isValidMapWithMaxKeys(data.picks, 350))
+        && (!('pickOutcomes' in data) || isValidMapWithMaxKeys(data.pickOutcomes, 350))
+        && (!('bracket' in data) || isValidMapWithMaxKeys(data.bracket, 20));
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUserSyncDoc(request.resource.data);
+      allow update: if isOwner(userId) && isValidUserSyncDoc(request.resource.data);
+      allow delete: if isOwner(userId);
+    }
+
+    // Default deny for all other collections and subcollections
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,12 @@
+// Public surface of the data layer. UI-free, so a React Native app can reuse it as-is.
+export { fetchScoreboard } from './scoreboard.ts'
+export { fetchStandings } from './standings.ts'
+export { fetchGame } from './game.ts'
+export { fetchSchedule, fetchRoster, fetchTeamDepthChart } from './team.ts'
+export { fetchPlayer, fetchPlayerStats, fetchGameLog } from './player.ts'
+export { fetchNews } from './news.ts'
+export { fetchInjuries } from './injuries.ts'
+export { fetchTransactions } from './transactions.ts'
+export { fetchLeaders } from './leaders.ts'
+export { searchPlayers } from './search.ts'
+export type * from './types.ts'

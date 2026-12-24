@@ -1,0 +1,52 @@
+{
+  "name": "NFLHub — Live NFL Scores, Stats & Games",
+  "short_name": "NFLHub",
+  "description": "Live NFL scores, standings, MVP race, playoff bracket simulator, head-to-head comparisons, and daily football games.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0e1013",
+  "theme_color": "#0e1013",
+  "categories": ["sports", "games", "news"],
+  "icons": [
+    {
+      "src": "/nflhub-icon-v5-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/nflhub-icon-v5-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Live Scores",
+      "short_name": "Scores",
+      "url": "/",
+      "icons": [{ "src": "/nflhub-icon-v5-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "MVP Race & Leaders",
+      "short_name": "Leaders",
+      "url": "/leaders",
+      "icons": [{ "src": "/nflhub-icon-v5-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "NFL 11 Daily Games",
+      "short_name": "Games",
+      "url": "/games",
+      "icons": [{ "src": "/nflhub-icon-v5-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Playoff Bracket",
+      "short_name": "Bracket",
+      "url": "/bracket",
+      "icons": [{ "src": "/nflhub-icon-v5-192.png", "sizes": "192x192" }]
+    }
+  ]
+}
