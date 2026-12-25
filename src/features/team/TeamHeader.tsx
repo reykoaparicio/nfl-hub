@@ -9,7 +9,7 @@ import { getClinchInfo } from '../standings/clincher'
 
 export default function TeamHeader({ p, coach }: { p: TeamProfile; coach?: string }) {
   const { isFollowing, toggle } = useFollowedTeams()
-  const { user } = useAuth()
+  const { user, openAuth } = useAuth()
   const { prefs, setFavoriteTeam } = useUserPrefs(user?.uid)
   const following = isFollowing(p.team.id)
   const isFav = prefs.favoriteTeamId === p.team.id
@@ -48,8 +48,20 @@ export default function TeamHeader({ p, coach }: { p: TeamProfile; coach?: strin
           type="button"
           className={`prof-outline-btn ${isFav ? 'th-squad-on' : ''}`}
           aria-pressed={isFav}
-          title={isFav ? 'Remove as My Squad' : 'Set as My Squad on Scores page'}
-          onClick={() => setFavoriteTeam(isFav ? null : p.team.id)}
+          title={
+            !user
+              ? 'Sign in or create an account to set your Favorite Team'
+              : isFav
+                ? 'Remove as My Squad'
+                : 'Set as My Squad on Scores page'
+          }
+          onClick={() => {
+            if (!user) {
+              openAuth('signup')
+              return
+            }
+            setFavoriteTeam(isFav ? null : p.team.id)
+          }}
         >
           {isFav ? '✓ My Squad' : 'Set My Squad'}
         </button>

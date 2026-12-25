@@ -72,18 +72,21 @@ const subscribe = (cb: () => void) => {
 }
 
 export function useUserPrefs(uid: string | null | undefined) {
-  const bucket = uid || 'guest'
-  const prefs = useSyncExternalStore(subscribe, () => read(bucket))
+  const signedInUid = uid || null
+  const prefs = useSyncExternalStore(subscribe, () => (signedInUid ? read(signedInUid) : DEFAULT_PREFS))
   return {
     prefs,
     setFavoriteTeam: (favoriteTeamId: string | null) => {
-      write(bucket, { ...read(bucket), favoriteTeamId })
+      if (!signedInUid) return
+      write(signedInUid, { ...read(signedInUid), favoriteTeamId })
     },
     setShowCityStickers: (showCityStickers: boolean) => {
-      write(bucket, { ...read(bucket), showCityStickers })
+      if (!signedInUid) return
+      write(signedInUid, { ...read(signedInUid), showCityStickers })
     },
     setMatchTeamAccent: (matchTeamAccent: boolean) => {
-      write(bucket, { ...read(bucket), matchTeamAccent })
+      if (!signedInUid) return
+      write(signedInUid, { ...read(signedInUid), matchTeamAccent })
     },
   }
 }

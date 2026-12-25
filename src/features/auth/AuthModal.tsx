@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ConfirmationResult } from 'firebase/auth'
+import { useLeague } from '../../lib/league'
 import { friendlyAuthError, normalizePhoneNumber, useAuth } from './authContext'
 
 function GoogleIcon() {
@@ -21,14 +22,6 @@ function GitHubIcon() {
   )
 }
 
-function AppleIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.53 4.08ZM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25Z" />
-    </svg>
-  )
-}
-
 function PhoneIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -45,6 +38,7 @@ export default function AuthModal() {
 }
 
 function AuthModalDialog() {
+  const { isCfb } = useLeague()
   const {
     modalMode,
     isConfigured,
@@ -54,7 +48,6 @@ function AuthModalDialog() {
     signUpWithEmail,
     signInWithGoogle,
     signInWithGitHub,
-    signInWithApple,
     sendPhoneCode,
     confirmPhoneCode,
     clearPhoneVerifier,
@@ -69,7 +62,7 @@ function AuthModalDialog() {
   const [phone, setPhone] = useState('')
   const [smsCode, setSmsCode] = useState('')
   const [confirmation, setConfirmation] = useState<ConfirmationResult | null>(null)
-  const [busy, setBusy] = useState<'email' | 'google' | 'github' | 'apple' | 'phone-send' | 'phone-verify' | 'reset' | null>(null)
+  const [busy, setBusy] = useState<'email' | 'google' | 'github' | 'phone-send' | 'phone-verify' | 'reset' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -120,7 +113,7 @@ function AuthModalDialog() {
     setNotice(null)
   }
 
-  const runSocial = async (kind: 'google' | 'github' | 'apple', fn: () => Promise<void>) => {
+  const runSocial = async (kind: 'google' | 'github', fn: () => Promise<void>) => {
     setError(null)
     setNotice(null)
     setBusy(kind)
@@ -218,7 +211,7 @@ function AuthModalDialog() {
       >
         <div className="auth-head">
           <div>
-            <div className="brand auth-brand">NFL<span>Hub</span></div>
+            <div className="brand auth-brand">{isCfb ? 'CFB' : 'NFL'}<span>Hub</span></div>
             <h2 id="auth-modal-title">{title}</h2>
           </div>
           <button type="button" className="auth-close" onClick={closeAuth} aria-label="Close sign-in dialog">×</button>
@@ -345,15 +338,6 @@ function AuthModalDialog() {
               >
                 <GitHubIcon />
                 <span>{busy === 'github' ? 'Connecting to GitHub…' : 'Continue with GitHub'}</span>
-              </button>
-              <button
-                type="button"
-                className="auth-social"
-                disabled={busy !== null}
-                onClick={() => runSocial('apple', signInWithApple)}
-              >
-                <AppleIcon />
-                <span>{busy === 'apple' ? 'Connecting to Apple…' : 'Continue with Apple'}</span>
               </button>
               <button
                 type="button"
