@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ConfirmationResult } from 'firebase/auth'
 import { useLeague } from '../../lib/league'
-import { friendlyAuthError, normalizePhoneNumber, useAuth } from './authContext'
+import { friendlyAuthError, useAuth } from './authContext'
 
 function GoogleIcon() {
   return (
@@ -18,15 +17,6 @@ function GitHubIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
       <path d="M12 1.5C6.2 1.5 1.5 6.2 1.5 12c0 4.64 3.01 8.58 7.18 9.97.53.1.72-.23.72-.5 0-.25-.01-1.08-.01-1.96-2.92.63-3.54-1.24-3.54-1.24-.48-1.21-1.17-1.54-1.17-1.54-.95-.65.07-.64.07-.64 1.06.07 1.61 1.08 1.61 1.08.94 1.61 2.46 1.15 3.06.88.1-.68.37-1.15.67-1.41-2.33-.26-4.78-1.17-4.78-5.19 0-1.15.41-2.08 1.08-2.82-.11-.27-.47-1.34.1-2.78 0 0 .88-.28 2.89 1.08a10.1 10.1 0 0 1 5.26 0c2-1.36 2.89-1.08 2.89-1.08.57 1.44.21 2.51.1 2.78.67.74 1.08 1.67 1.08 2.82 0 4.03-2.46 4.92-4.8 5.18.38.33.72.97.72 1.96 0 1.42-.01 2.56-.01 2.91 0 .28.19.61.73.5A10.51 10.51 0 0 0 22.5 12c0-5.8-4.7-10.5-10.5-10.5Z" />
-    </svg>
-  )
-}
-
-function PhoneIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="6" y="2" width="12" height="20" rx="2" />
-      <line x1="12" y1="18" x2="12.01" y2="18" />
     </svg>
   )
 }
@@ -48,28 +38,18 @@ function AuthModalDialog() {
     signUpWithEmail,
     signInWithGoogle,
     signInWithGitHub,
-    sendPhoneCode,
-    confirmPhoneCode,
-    clearPhoneVerifier,
     continueAsGuest,
     sendPasswordReset,
   } = useAuth()
 
-  const [view, setView] = useState<'main' | 'phone'>('main')
   const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [phone, setPhone] = useState('')
-  const [smsCode, setSmsCode] = useState('')
-  const [confirmation, setConfirmation] = useState<ConfirmationResult | null>(null)
-  const [busy, setBusy] = useState<'email' | 'google' | 'github' | 'phone-send' | 'phone-verify' | 'reset' | null>(null)
+  const [busy, setBusy] = useState<'email' | 'google' | 'github' | 'reset' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
   const emailRef = useRef<HTMLInputElement>(null)
-  const phoneRef = useRef<HTMLInputElement>(null)
-  const codeRef = useRef<HTMLInputElement>(null)
-  const recaptchaRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -81,34 +61,15 @@ function AuthModalDialog() {
 
   useEffect(() => {
     const id = window.setTimeout(() => {
-      if (view === 'main') emailRef.current?.focus()
-      else if (confirmation) codeRef.current?.focus()
-      else phoneRef.current?.focus()
+      emailRef.current?.focus()
     }, 0)
     return () => window.clearTimeout(id)
-  }, [view, confirmation])
+  }, [])
 
   const isSignUp = modalMode === 'signup'
 
   const switchMode = (next: 'signin' | 'signup') => {
     setModalMode(next)
-    setError(null)
-    setNotice(null)
-  }
-
-  const openPhoneView = () => {
-    setView('phone')
-    setConfirmation(null)
-    setSmsCode('')
-    setError(null)
-    setNotice(null)
-  }
-
-  const backToMain = () => {
-    clearPhoneVerifier()
-    setView('main')
-    setConfirmation(null)
-    setSmsCode('')
     setError(null)
     setNotice(null)
   }
@@ -164,41 +125,7 @@ function AuthModalDialog() {
     }
   }
 
-  const onSendPhone = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setError(null)
-    setNotice(null)
-    if (!recaptchaRef.current) return
-    setBusy('phone-send')
-    try {
-      const result = await sendPhoneCode(phone, recaptchaRef.current)
-      setConfirmation(result)
-      setSmsCode('')
-      setNotice(`Verification code sent to ${normalizePhoneNumber(phone)}.`)
-    } catch (err) {
-      setError(friendlyAuthError(err))
-    } finally {
-      setBusy(null)
-    }
-  }
-
-  const onVerifyPhone = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!confirmation) return
-    setError(null)
-    setBusy('phone-verify')
-    try {
-      await confirmPhoneCode(confirmation, smsCode)
-    } catch (err) {
-      setError(friendlyAuthError(err))
-    } finally {
-      setBusy(null)
-    }
-  }
-
-  const title = view === 'phone'
-    ? 'Sign in with phone'
-    : (isSignUp ? 'Create your account' : 'Welcome back')
+  const title = isSignUp ? 'Create your account' : 'Welcome back'
 
   return (
     <div className="auth-backdrop" onMouseDown={closeAuth}>
@@ -223,201 +150,112 @@ function AuthModalDialog() {
           </div>
         )}
 
-        {view === 'phone' ? (
-          <div className="auth-phone-flow">
-            <button type="button" className="auth-back" onClick={backToMain} disabled={busy !== null}>
-              ‹ All sign-in options
-            </button>
+        <div className="auth-switch" role="tablist" aria-label="Authentication mode">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!isSignUp}
+            className={!isSignUp ? 'on' : ''}
+            onClick={() => switchMode('signin')}
+          >
+            Sign in
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={isSignUp}
+            className={isSignUp ? 'on' : ''}
+            onClick={() => switchMode('signup')}
+          >
+            Create account
+          </button>
+        </div>
 
-            {!confirmation ? (
-              <form className="auth-form" onSubmit={onSendPhone}>
-                <label className="auth-field">
-                  <span>Phone number</span>
-                  <input
-                    ref={phoneRef}
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="+1 555 123 4567"
-                    autoComplete="tel"
-                    required
-                  />
-                </label>
-                <p className="auth-phone-hint">
-                  US/Canada numbers default to +1. Include a country code (e.g. +44) for other regions.
-                </p>
+        <div className="auth-socials">
+          <button
+            type="button"
+            className="auth-social"
+            disabled={busy !== null}
+            onClick={() => runSocial('google', signInWithGoogle)}
+          >
+            <GoogleIcon />
+            <span>{busy === 'google' ? 'Connecting to Google…' : 'Continue with Google'}</span>
+          </button>
+          <button
+            type="button"
+            className="auth-social"
+            disabled={busy !== null}
+            onClick={() => runSocial('github', signInWithGitHub)}
+          >
+            <GitHubIcon />
+            <span>{busy === 'github' ? 'Connecting to GitHub…' : 'Continue with GitHub'}</span>
+          </button>
+        </div>
 
-                {error && <div className="auth-alert err" role="alert">{error}</div>}
+        <div className="auth-divider"><span>or with email</span></div>
 
-                <button type="submit" className="auth-submit" disabled={busy !== null}>
-                  {busy === 'phone-send' ? 'Sending code…' : 'Send verification code'}
-                </button>
-              </form>
-            ) : (
-              <form className="auth-form" onSubmit={onVerifyPhone}>
-                {notice && <div className="auth-alert ok" role="status">{notice}</div>}
+        <form className="auth-form" onSubmit={onSubmitEmail}>
+          {isSignUp && (
+            <label className="auth-field">
+              <span>Display name <small>(optional)</small></span>
+              <input
+                type="text"
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                placeholder="e.g. Jordan"
+                autoComplete="name"
+                maxLength={40}
+              />
+            </label>
+          )}
 
-                <label className="auth-field">
-                  <span>6-digit SMS code</span>
-                  <input
-                    ref={codeRef}
-                    className="auth-code-input"
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    value={smsCode}
-                    onChange={(e) => setSmsCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                    placeholder="123456"
-                    minLength={6}
-                    maxLength={6}
-                    required
-                  />
-                </label>
+          <label className="auth-field">
+            <span>Email</span>
+            <input
+              ref={emailRef}
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              autoComplete="email"
+              required
+            />
+          </label>
 
-                {error && <div className="auth-alert err" role="alert">{error}</div>}
-
-                <button type="submit" className="auth-submit" disabled={busy !== null || smsCode.length < 6}>
-                  {busy === 'phone-verify' ? 'Verifying…' : 'Verify & sign in'}
-                </button>
-
+          <label className="auth-field">
+            <span className="auth-field-row">
+              <span>Password</span>
+              {!isSignUp && (
                 <button
                   type="button"
-                  className="auth-link auth-center-link"
+                  className="auth-link"
                   disabled={busy !== null}
-                  onClick={() => {
-                    clearPhoneVerifier()
-                    setConfirmation(null)
-                    setSmsCode('')
-                    setError(null)
-                    setNotice(null)
-                  }}
+                  onClick={onForgot}
                 >
-                  Use a different phone number
+                  {busy === 'reset' ? 'Sending…' : 'Forgot password?'}
                 </button>
-              </form>
-            )}
-          </div>
-        ) : (
-          <>
-            <div className="auth-switch" role="tablist" aria-label="Authentication mode">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={!isSignUp}
-                className={!isSignUp ? 'on' : ''}
-                onClick={() => switchMode('signin')}
-              >
-                Sign in
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={isSignUp}
-                className={isSignUp ? 'on' : ''}
-                onClick={() => switchMode('signup')}
-              >
-                Create account
-              </button>
-            </div>
-
-            <div className="auth-socials">
-              <button
-                type="button"
-                className="auth-social"
-                disabled={busy !== null}
-                onClick={() => runSocial('google', signInWithGoogle)}
-              >
-                <GoogleIcon />
-                <span>{busy === 'google' ? 'Connecting to Google…' : 'Continue with Google'}</span>
-              </button>
-              <button
-                type="button"
-                className="auth-social"
-                disabled={busy !== null}
-                onClick={() => runSocial('github', signInWithGitHub)}
-              >
-                <GitHubIcon />
-                <span>{busy === 'github' ? 'Connecting to GitHub…' : 'Continue with GitHub'}</span>
-              </button>
-              <button
-                type="button"
-                className="auth-social"
-                disabled={busy !== null}
-                onClick={openPhoneView}
-              >
-                <PhoneIcon />
-                <span>Continue with Phone</span>
-              </button>
-            </div>
-
-            <div className="auth-divider"><span>or with email</span></div>
-
-            <form className="auth-form" onSubmit={onSubmitEmail}>
-              {isSignUp && (
-                <label className="auth-field">
-                  <span>Display name <small>(optional)</small></span>
-                  <input
-                    type="text"
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder="e.g. Jordan"
-                    autoComplete="name"
-                    maxLength={40}
-                  />
-                </label>
               )}
+            </span>
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder={isSignUp ? 'At least 6 characters' : '••••••••'}
+              autoComplete={isSignUp ? 'new-password' : 'current-password'}
+              minLength={6}
+              required
+            />
+          </label>
 
-              <label className="auth-field">
-                <span>Email</span>
-                <input
-                  ref={emailRef}
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  autoComplete="email"
-                  required
-                />
-              </label>
+          {error && <div className="auth-alert err" role="alert">{error}</div>}
+          {notice && <div className="auth-alert ok" role="status">{notice}</div>}
 
-              <label className="auth-field">
-                <span className="auth-field-row">
-                  <span>Password</span>
-                  {!isSignUp && (
-                    <button
-                      type="button"
-                      className="auth-link"
-                      disabled={busy !== null}
-                      onClick={onForgot}
-                    >
-                      {busy === 'reset' ? 'Sending…' : 'Forgot password?'}
-                    </button>
-                  )}
-                </span>
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder={isSignUp ? 'At least 6 characters' : '••••••••'}
-                  autoComplete={isSignUp ? 'new-password' : 'current-password'}
-                  minLength={6}
-                  required
-                />
-              </label>
-
-              {error && <div className="auth-alert err" role="alert">{error}</div>}
-              {notice && <div className="auth-alert ok" role="status">{notice}</div>}
-
-              <button type="submit" className="auth-submit" disabled={busy !== null}>
-                {busy === 'email'
-                  ? (isSignUp ? 'Creating account…' : 'Signing in…')
-                  : (isSignUp ? 'Create account' : 'Sign in')}
-              </button>
-            </form>
-          </>
-        )}
-
-        <div ref={recaptchaRef} />
+          <button type="submit" className="auth-submit" disabled={busy !== null}>
+            {busy === 'email'
+              ? (isSignUp ? 'Creating account…' : 'Signing in…')
+              : (isSignUp ? 'Create account' : 'Sign in')}
+          </button>
+        </form>
 
         <div className="auth-footer">
           <button type="button" className="auth-guest" onClick={continueAsGuest}>
