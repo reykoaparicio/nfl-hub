@@ -21,6 +21,17 @@ function GitHubIcon() {
   )
 }
 
+function FacebookIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="#1877F2"
+        d="M24 12.07C24 5.41 18.63 0 12 0S0 5.41 0 12.07C0 18.1 4.39 23.1 10.13 24v-8.44H7.08v-3.49h3.05V9.41c0-3.02 1.79-4.69 4.53-4.69 1.31 0 2.69.24 2.69.24v2.97h-1.51c-1.49 0-1.96.93-1.96 1.89v2.26h3.33l-.53 3.49h-2.8V24C19.61 23.1 24 18.1 24 12.07Z"
+      />
+    </svg>
+  )
+}
+
 export default function AuthModal() {
   const { modalOpen } = useAuth()
   if (!modalOpen) return null
@@ -38,6 +49,7 @@ function AuthModalDialog() {
     signUpWithEmail,
     signInWithGoogle,
     signInWithGitHub,
+    signInWithFacebook,
     continueAsGuest,
     sendPasswordReset,
   } = useAuth()
@@ -45,7 +57,7 @@ function AuthModalDialog() {
   const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [busy, setBusy] = useState<'email' | 'google' | 'github' | 'reset' | null>(null)
+  const [busy, setBusy] = useState<'email' | 'google' | 'github' | 'facebook' | 'reset' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -74,7 +86,7 @@ function AuthModalDialog() {
     setNotice(null)
   }
 
-  const runSocial = async (kind: 'google' | 'github', fn: () => Promise<void>) => {
+  const runSocial = async (kind: 'google' | 'github' | 'facebook', fn: () => Promise<void>) => {
     setError(null)
     setNotice(null)
     setBusy(kind)
@@ -189,6 +201,15 @@ function AuthModalDialog() {
           >
             <GitHubIcon />
             <span>{busy === 'github' ? 'Connecting to GitHub…' : 'Continue with GitHub'}</span>
+          </button>
+          <button
+            type="button"
+            className="auth-social"
+            disabled={busy !== null}
+            onClick={() => runSocial('facebook', signInWithFacebook)}
+          >
+            <FacebookIcon />
+            <span>{busy === 'facebook' ? 'Connecting to Facebook…' : 'Continue with Facebook'}</span>
           </button>
         </div>
 

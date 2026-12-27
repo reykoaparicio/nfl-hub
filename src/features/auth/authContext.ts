@@ -27,6 +27,7 @@ export interface AuthContextValue {
   signUpWithEmail: (email: string, password: string, displayName?: string) => Promise<void>
   signInWithGoogle: () => Promise<void>
   signInWithGitHub: () => Promise<void>
+  signInWithFacebook: () => Promise<void>
   signInWithApple: () => Promise<void>
   sendPhoneCode: (phoneNumber: string, recaptchaContainer: HTMLElement) => Promise<ConfirmationResult>
   confirmPhoneCode: (confirmation: ConfirmationResult, code: string) => Promise<void>

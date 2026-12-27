@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
+  FacebookAuthProvider,
   GithubAuthProvider,
   GoogleAuthProvider,
   OAuthProvider,
@@ -103,6 +104,14 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     setModalOpen(false)
   }, [])
 
+  const signInWithFacebook = useCallback(async () => {
+    const a = requireAuth()
+    const provider = new FacebookAuthProvider()
+    const cred = await signInWithPopup(a, provider)
+    setUser(toAuthUser(cred.user))
+    setModalOpen(false)
+  }, [])
+
   const signInWithApple = useCallback(async () => {
     const a = requireAuth()
     const provider = new OAuthProvider('apple.com')
@@ -178,6 +187,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
       signUpWithEmail,
       signInWithGoogle,
       signInWithGitHub,
+      signInWithFacebook,
       signInWithApple,
       sendPhoneCode,
       confirmPhoneCode,
@@ -198,6 +208,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
       signUpWithEmail,
       signInWithGoogle,
       signInWithGitHub,
+      signInWithFacebook,
       signInWithApple,
       sendPhoneCode,
       confirmPhoneCode,

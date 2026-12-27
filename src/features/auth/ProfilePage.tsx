@@ -10,6 +10,7 @@ import { friendlyAuthError, useAuth, userDisplayLabel, userInitials, type AuthUs
 function providerLabel(ids: string[]): string {
   if (ids.includes('google.com')) return 'Google'
   if (ids.includes('github.com')) return 'GitHub'
+  if (ids.includes('facebook.com')) return 'Facebook'
   if (ids.includes('apple.com')) return 'Apple'
   if (ids.includes('phone')) return 'Phone'
   if (ids.includes('password')) return 'Email & password'
