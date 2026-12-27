@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { getActiveLeague, type LeagueId } from '../lib/league.ts'
+import { resolveActiveHeadshot } from './activePhotoFallbacks.ts'
 import { get, siteBase } from './client.ts'
 import { mapGame, pickDarkLogo, toDarkLogoUrl } from './mappers.ts'
 import type {
@@ -95,7 +96,7 @@ export async function fetchGame(id: string, league: LeagueId = getActiveLeague()
           name: a.athlete.displayName,
           jersey: a.athlete.jersey ?? '',
           position: positions.get(String(a.athlete.id)) ?? '',
-          headshot: a.athlete.headshot?.href,
+          headshot: resolveActiveHeadshot(String(a.athlete.id), a.athlete.headshot?.href),
           stats: a.stats,
         })),
       })),
@@ -204,7 +205,7 @@ export async function fetchGame(id: string, league: LeagueId = getActiveLeague()
       name: a.displayName ?? a.shortName ?? '',
       jersey: a.jersey ?? '',
       position: a.position?.abbreviation ?? '',
-      headshot: a.headshot?.href,
+      headshot: resolveActiveHeadshot(String(a.id), a.headshot?.href),
       line: String(top.displayValue ?? ''),
     }
   }
@@ -221,7 +222,7 @@ export async function fetchGame(id: string, league: LeagueId = getActiveLeague()
       id: String(x.athlete?.id ?? ''),
       name: x.athlete?.displayName ?? x.athlete?.shortName ?? '',
       position: x.athlete?.position?.abbreviation ?? '',
-      headshot: x.athlete?.headshot?.href,
+      headshot: resolveActiveHeadshot(x.athlete?.id ? String(x.athlete.id) : undefined, x.athlete?.headshot?.href),
       status: x.status ?? '',
       detail: x.details?.type ?? x.shortComment ?? x.longComment ?? '',
     })).filter((x: PreviewInjury) => Boolean(x.name))

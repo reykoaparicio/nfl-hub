@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { getActiveLeague, type LeagueId } from '../lib/league.ts'
+import { resolveActiveHeadshot } from './activePhotoFallbacks.ts'
 import { get, webBase } from './client.ts'
 import { pickDarkLogo, toDarkLogoUrl } from './mappers.ts'
 import type { GameLog, GameLogRow, PlayerProfile, StatCategory } from './types.ts'
@@ -24,7 +25,7 @@ export async function fetchPlayer(id: string, league: LeagueId = getActiveLeague
     jersey: a.jersey ?? '',
     position: a.position?.abbreviation ?? '',
     positionName: a.position?.displayName ?? '',
-    headshot: a.headshot?.href,
+    headshot: resolveActiveHeadshot(String(a.id), a.headshot?.href),
     team: a.team
       ? {
           id: a.team.id,

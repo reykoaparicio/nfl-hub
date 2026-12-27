@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { espnLeagueSlug, getActiveLeague, type LeagueId } from '../lib/league.ts'
+import { resolveActiveHeadshot } from './activePhotoFallbacks.ts'
 import { get } from './client.ts'
 import type { PlayerHit } from './types.ts'
 
@@ -15,7 +16,7 @@ export async function searchPlayers(query: string, league: LeagueId = getActiveL
       name: p.displayName,
       position: p.position?.abbreviation ?? '',
       teamAbbr: p.teamRelationships?.[0]?.core?.abbreviation ?? '',
-      headshot: p.headshot?.href,
+      headshot: resolveActiveHeadshot(String(p.id), p.headshot?.href),
       url: p.link?.web ?? `https://www.espn.com/${slug}/player/_/id/${p.id}`,
     }))
 }

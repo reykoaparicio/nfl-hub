@@ -248,7 +248,7 @@ export default function SearchPalette({ onClose }: { onClose: () => void }) {
                   onClick={h.go}
                 >
                   {h.img
-                    ? <img src={h.img} alt="" width={24} height={24} className="hit-img" />
+                    ? <img src={h.img} alt="" width={24} height={24} className="hit-img" referrerPolicy="no-referrer" />
                     : h.icon
                       ? <span className="hit-icon" aria-hidden="true">{h.icon}</span>
                       : <span className="noimg" />}

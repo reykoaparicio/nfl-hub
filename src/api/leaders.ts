@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { getActiveLeague, type LeagueId } from '../lib/league.ts'
+import { resolveActiveHeadshot } from './activePhotoFallbacks.ts'
 import { get, leadersBase } from './client.ts'
 import { pickDarkLogo } from './mappers.ts'
 import type { LeaderCategory, LeaderEntry } from './types.ts'
@@ -45,7 +46,7 @@ export async function fetchLeaders(league: LeagueId = getActiveLeague()): Promis
           name: a.displayName ?? a.fullName ?? '',
           jersey: a.jersey ?? '',
           position: a.position?.abbreviation ?? '',
-          headshot: a.headshot?.href,
+          headshot: resolveActiveHeadshot(String(a.id), a.headshot?.href),
           displayValue: String(l.displayValue ?? l.value ?? ''),
           value: Number(l.value ?? 0),
           team: {

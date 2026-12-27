@@ -438,7 +438,7 @@ function PlayerPickerCard({
 
           {liveHits.map((hit) => (
             <button key={hit.id} type="button" className="hit" onClick={() => onSelect(hit.id)}>
-              {hit.headshot ? <img src={hit.headshot} alt="" width={28} height={28} className="cmp-hit-img" /> : <span className="noimg" />}
+              {hit.headshot ? <img src={hit.headshot} alt="" width={28} height={28} className="cmp-hit-img" referrerPolicy="no-referrer" /> : <span className="noimg" />}
               <b>{hit.name}</b>
               <small>{[hit.position, hit.teamAbbr].filter(Boolean).join(' · ')}</small>
             </button>
@@ -475,7 +475,7 @@ function SelectedPreviewCard({
             background: `radial-gradient(circle at 50% 35%, ${color}44, #0e1013 78%)`,
           }}
         >
-          {player.headshot ? <img src={player.headshot} alt={player.name} /> : <span>{player.jersey || player.name.slice(0, 2)}</span>}
+          {player.headshot ? <img src={player.headshot} alt={player.name} referrerPolicy="no-referrer" /> : <span>{player.jersey || player.name.slice(0, 2)}</span>}
         </div>
         <div className="cmp-slot-meta">
           <div className="cmp-name-row">
@@ -530,7 +530,7 @@ function FighterColumn({
             background: `radial-gradient(circle at 50% 32%, ${color}50, #0d1016 78%)`,
           }}
         >
-          {p.headshot ? <img src={p.headshot} alt={p.name} /> : <span>{p.jersey || p.name.slice(0, 2)}</span>}
+          {p.headshot ? <img src={p.headshot} alt={p.name} referrerPolicy="no-referrer" /> : <span>{p.jersey || p.name.slice(0, 2)}</span>}
         </div>
         {p.team?.logo && (
           <span className="sd-team-chip" style={{ borderColor: `${color}88` }}>

@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { getActiveLeague, type LeagueId } from '../lib/league.ts'
+import { resolveActiveHeadshot } from './activePhotoFallbacks.ts'
 import { coreBase, get, siteBase } from './client.ts'
 import { mapGame, mapTeam } from './mappers.ts'
 import type { LineupStarter, Roster, RosterGroup, RosterPlayer, Schedule, TeamLineup } from './types.ts'
@@ -47,7 +48,7 @@ export async function fetchRoster(id: string, league: LeagueId = getActiveLeague
         name: a.displayName ?? a.fullName,
         jersey: a.jersey ?? '',
         position: a.position?.abbreviation ?? '',
-        headshot: a.headshot?.href,
+        headshot: resolveActiveHeadshot(String(a.id), a.headshot?.href),
         age: a.age,
         height: a.displayHeight ?? '',
         weight: a.displayWeight ?? '',
