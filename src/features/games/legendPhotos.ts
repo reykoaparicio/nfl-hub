@@ -205,7 +205,7 @@ export async function fetchLegendPhotos(
 
   // 1. Try ESPN's unified football headshot index (covers both NFL & CFB active/recent players like Jabbar Muhammad)
   const afterEspn: typeof missing = []
-  if (missing.length <= 16) {
+  if (missing.length <= 25) {
     const espnHits = await Promise.all(
       missing.map(async (m) => ({ m, url: await fetchEspnFootballPhoto(m.name) })),
     )
