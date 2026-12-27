@@ -80,7 +80,11 @@ function shuffleRandom<T>(arr: readonly T[]): T[] {
 
 function pickDraftHand(allHistoric: DraftOption[], allActive: DraftOption[]): DraftOption[] {
   const hist = shuffleRandom(allHistoric)
-  const act = shuffleRandom(allActive)
+  // Always prioritize active players with real ESPN headshots (avoids unpictured college walk-ons & deep backups)
+  const act = [
+    ...shuffleRandom(allActive.filter((a) => Boolean(a.headshot))),
+    ...shuffleRandom(allActive.filter((a) => !a.headshot)),
+  ]
   const picked: DraftOption[] = []
 
   // Historic legends are rare pulls (~30% chance per pick: 26% for 1 legend, 4% for 2, 70% active-only)
@@ -404,9 +408,12 @@ export default function NflElevenGame() {
 
       let finalChoices: DraftOption[]
       if (picked.length === 0) {
-        finalChoices = shuffleRandom(
-          flattenRoster(roster).filter((p) => !usedNames.has(normalizeName(p.name))),
-        )
+        const unused = flattenRoster(roster).filter((p) => !usedNames.has(normalizeName(p.name)))
+        const ordered = [
+          ...shuffleRandom(unused.filter((p) => Boolean(p.headshot))),
+          ...shuffleRandom(unused.filter((p) => !p.headshot)),
+        ]
+        finalChoices = ordered
           .slice(0, 3)
           .map<DraftOption>((p) => ({
             id: `any:${p.id}`,

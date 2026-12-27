@@ -117,9 +117,10 @@ export default function GuessPlayerGame() {
     return [...seen.values()].sort((a, b) => a.id.localeCompare(b.id))
   }, [leadersQ.data])
 
-  // Target pool filtered by difficulty
+  // Target pool filtered by difficulty (prefer players with official headshots for photo silhouette & reveal)
   const pool = useMemo<LeaderEntry[]>(() => {
     const cats = leadersQ.data ?? []
+    let raw: LeaderEntry[]
     if (activeDiff === 'easy') {
       const seen = new Map<string, LeaderEntry>()
       for (const cat of cats) {
@@ -129,9 +130,12 @@ export default function GuessPlayerGame() {
         }
       }
       const out = [...seen.values()].sort((a, b) => a.id.localeCompare(b.id))
-      return out.length > 0 ? out : fullPool
+      raw = out.length > 0 ? out : fullPool
+    } else {
+      raw = fullPool
     }
-    return fullPool
+    const withPhoto = raw.filter((l) => Boolean(l.headshot))
+    return withPhoto.length >= 6 ? withPhoto : raw
   }, [leadersQ.data, activeDiff, fullPool])
 
   const targetEntry = useMemo(() => {
