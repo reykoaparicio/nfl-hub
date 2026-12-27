@@ -80,11 +80,9 @@ function shuffleRandom<T>(arr: readonly T[]): T[] {
 
 function pickDraftHand(allHistoric: DraftOption[], allActive: DraftOption[]): DraftOption[] {
   const hist = shuffleRandom(allHistoric)
-  // Always prioritize active players with real ESPN headshots (avoids unpictured college walk-ons & deep backups)
-  const act = [
-    ...shuffleRandom(allActive.filter((a) => Boolean(a.headshot))),
-    ...shuffleRandom(allActive.filter((a) => !a.headshot)),
-  ]
+  // Strictly separate pictured active players from unpictured walk-ons/backups
+  const actWithPhoto = shuffleRandom(allActive.filter((a) => Boolean(a.headshot)))
+  const actNoPhoto = shuffleRandom(allActive.filter((a) => !a.headshot))
   const picked: DraftOption[] = []
 
   // Historic legends are rare pulls (~30% chance per pick: 26% for 1 legend, 4% for 2, 70% active-only)
@@ -92,10 +90,12 @@ function pickDraftHand(allHistoric: DraftOption[], allActive: DraftOption[]): Dr
   const wantHistoric = hist.length > 0 ? Math.min(hist.length, roll < 0.04 ? 2 : roll < 0.30 ? 1 : 0) : 0
 
   picked.push(...hist.slice(0, wantHistoric))
-  picked.push(...act.slice(0, 3 - picked.length))
+  picked.push(...actWithPhoto.slice(0, 3 - picked.length))
 
-  // Only dip into extra historic players if the active roster had fewer than 3 players at this position
-  const remainder = [...act, ...hist].filter((c) => !picked.some((p) => p.id === c.id))
+  // Fill any remaining slots from pictured players (extra pictured actives -> legends) BEFORE ever touching unpictured backups
+  const remainder = [...actWithPhoto, ...hist, ...actNoPhoto].filter(
+    (c) => !picked.some((p) => p.id === c.id),
+  )
   while (picked.length < 3 && remainder.length > 0) {
     picked.push(remainder.shift()!)
   }
