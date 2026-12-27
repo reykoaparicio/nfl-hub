@@ -2285,3 +2285,25 @@
 .cmp-leg-pill.sm { margin-right: 6px; padding: 1px 5px; font-size: .58rem; }
 .cmp-legacy-card { border-color: #f5c54244; }
 .cmp-legacy-card .statrow.head span:nth-child(2) { color: #f5c542; }
+.cmp-qhead-row {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  margin-top: 10px;
+}
+.cmp-qhead-row .cmp-qhead-leg { margin-top: 0; }
+.cmp-browse-all { font-size: .74rem; color: #f5c542; font-weight: 700; }
+.cmp-pos-pills {
+  display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.cmp-pos-pill {
+  background: var(--bg); border: 1px solid var(--line); color: var(--mute);
+  font: inherit; font-size: .7rem; font-weight: 700;
+  padding: 3px 8px; border-radius: 999px; cursor: pointer;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.cmp-pos-pill:hover { color: var(--text); border-color: #ffffff33; }
+.cmp-pos-pill.on {
+  background: #f5c54222; border-color: #f5c54288; color: #f5c542;
+}
+.cmp-pos-cnt { margin-left: auto; font-size: .72rem; color: var(--mute); font-weight: 700; }
+.cmp-hits-tall { max-height: 320px; }

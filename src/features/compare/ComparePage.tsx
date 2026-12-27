@@ -22,10 +22,34 @@ import {
 import TeamCompare from './TeamCompare'
 
 const LOWER_IS_BETTER = new Set(['INT', 'FUM', 'SACKED'])
-const QUICK_STARS_NFL = ['Josh Allen', 'Lamar Jackson', 'Patrick Mahomes', 'Justin Jefferson', 'Saquon Barkley']
-const QUICK_STARS_CFB = ['Arch Manning', 'Jeremiah Smith', 'Ryan Williams', 'Drew Allar', 'Caleb Downs']
-const QUICK_LEGENDS_NFL = ['hist:nfl:tom-brady', 'hist:nfl:peyton-manning', 'hist:nfl:jerry-rice', 'hist:nfl:barry-sanders', 'hist:nfl:lawrence-taylor', 'hist:nfl:randy-moss']
-const QUICK_LEGENDS_CFB = ['hist:cfb:joe-burrow-lsu', 'hist:cfb:cam-newton-aub', 'hist:cfb:tim-tebow', 'hist:cfb:barry-sanders-okst', 'hist:cfb:devonta-smith-ala', 'hist:cfb:charles-woodson-mich']
+const QUICK_STARS_NFL = ['Josh Allen', 'Lamar Jackson', 'Patrick Mahomes', 'Justin Jefferson', 'Saquon Barkley', 'Ja\'Marr Chase']
+const QUICK_STARS_CFB = ['Arch Manning', 'Jeremiah Smith', 'Julian Sayin', 'Dante Moore', 'Darian Mensah', 'LaNorris Sellers', 'Colin Simmons', 'Leonard Moore']
+const QUICK_LEGENDS_NFL = [
+  'hist:nfl:tom-brady',
+  'hist:nfl:peyton-manning',
+  'hist:nfl:joe-montana',
+  'hist:nfl:jerry-rice',
+  'hist:nfl:randy-moss',
+  'hist:nfl:barry-sanders',
+  'hist:nfl:walter-payton',
+  'hist:nfl:lawrence-taylor',
+  'hist:nfl:aaron-donald',
+  'hist:nfl:ed-reed',
+]
+const QUICK_LEGENDS_CFB = [
+  'hist:cfb:joe-burrow-lsu',
+  'hist:cfb:cam-newton-aub',
+  'hist:cfb:tim-tebow',
+  'hist:cfb:vince-young',
+  'hist:cfb:lamar-jackson-lou',
+  'hist:cfb:barry-sanders-okst',
+  'hist:cfb:reggie-bush-usc',
+  'hist:cfb:devonta-smith-ala',
+  'hist:cfb:travis-hunter-colo',
+  'hist:cfb:caleb-downs-osu-ala',
+  'hist:cfb:charles-woodson-mich',
+  'hist:cfb:ndamukong-suh-neb',
+]
 
 const cleanPhotoName = (name: string) => name.replace(/\s*\([^)]*\)\s*/g, '').trim()
 
@@ -254,6 +278,23 @@ function evaluateComparison(a?: PlayerProfile, b?: PlayerProfile): Verdict {
 }
 
 type PickerScope = 'all' | 'active' | 'legends'
+type LegendPosFilter = 'ALL' | 'QB' | 'RB' | 'WR' | 'DEF'
+
+const LEGEND_POS_FILTERS: { id: LegendPosFilter; label: string }[] = [
+  { id: 'ALL', label: 'All' },
+  { id: 'QB', label: 'QB' },
+  { id: 'RB', label: 'RB' },
+  { id: 'WR', label: 'WR / TE' },
+  { id: 'DEF', label: 'DEF' },
+]
+
+function matchesLegendPos(pos: string, filter: LegendPosFilter): boolean {
+  if (filter === 'ALL') return true
+  if (filter === 'QB') return pos === 'QB'
+  if (filter === 'RB') return pos === 'RB'
+  if (filter === 'WR') return pos === 'WR' || pos === 'TE'
+  return pos !== 'QB' && pos !== 'RB' && pos !== 'WR' && pos !== 'TE'
+}
 
 function PlayerPickerCard({
   slotLabel,
@@ -267,6 +308,7 @@ function PlayerPickerCard({
   const { league, isCfb } = useLeague()
   const [query, setQuery] = useState('')
   const [scope, setScope] = useState<PickerScope>('all')
+  const [posFilter, setPosFilter] = useState<LegendPosFilter>('ALL')
   const debounced = useDebounced(query.trim(), 200)
   const searchQ = useQuery({
     queryKey: ['search-players', league, debounced],
@@ -288,12 +330,14 @@ function PlayerPickerCard({
 
   const matchingLegends = useMemo(() => {
     const term = query.trim().toLowerCase()
-    const base = historicPool.filter((h) => h.id !== otherId)
+    const base = historicPool.filter(
+      (h) => h.id !== otherId && (scope !== 'legends' || matchesLegendPos(h.position, posFilter)),
+    )
     if (!term) return scope === 'legends' ? base : []
     return base.filter((h) =>
       `${h.name} ${h.teamAbbr} ${h.teamName} ${h.position} ${h.eraLabel}`.toLowerCase().includes(term),
     )
-  }, [historicPool, otherId, query, scope])
+  }, [historicPool, otherId, query, scope, posFilter])
 
   const liveHits = useMemo(
     () => (scope === 'legends' ? [] : (searchQ.data ?? []).filter((hit) => hit.id !== otherId).slice(0, 6)),
@@ -309,7 +353,9 @@ function PlayerPickerCard({
         <div className="seg cmp-scope-seg" role="group" aria-label="Filter player pool">
           <button type="button" className={scope === 'all' ? 'on' : ''} onClick={() => setScope('all')}>All</button>
           <button type="button" className={scope === 'active' ? 'on' : ''} onClick={() => setScope('active')}>Active</button>
-          <button type="button" className={scope === 'legends' ? 'on' : ''} onClick={() => setScope('legends')}>Legends</button>
+          <button type="button" className={scope === 'legends' ? 'on' : ''} onClick={() => setScope('legends')}>
+            Legends ({historicPool.length})
+          </button>
         </div>
       </div>
 
@@ -320,11 +366,27 @@ function PlayerPickerCard({
         onChange={(e) => setQuery(e.target.value)}
         placeholder={
           scope === 'legends'
-            ? (isCfb ? 'Filter CFB legends (Burrow, Tebow, Barry)…' : 'Filter NFL legends (Brady, Rice, LT)…')
+            ? (isCfb ? `Filter ${historicPool.length} CFB legends (Burrow, Tebow, Downs)…` : `Filter ${historicPool.length} NFL legends (Brady, Rice, LT)…`)
             : (isCfb ? 'Search active CFB stars or legends…' : 'Search active NFL stars or legends…')
         }
         aria-label={slotLabel}
       />
+
+      {scope === 'legends' && (
+        <div className="cmp-pos-pills" role="group" aria-label="Filter legends by position">
+          {LEGEND_POS_FILTERS.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              className={`cmp-pos-pill ${posFilter === f.id ? 'on' : ''}`}
+              onClick={() => setPosFilter(f.id)}
+            >
+              {f.label}
+            </button>
+          ))}
+          <span className="cmp-pos-cnt num">{matchingLegends.length}</span>
+        </div>
+      )}
 
       {!showBrowseList ? (
         <div className="cmp-quick">
@@ -338,7 +400,12 @@ function PlayerPickerCard({
           </div>
           {scope !== 'active' && quickLegends.length > 0 && (
             <>
-              <small className="cmp-qhead-leg">★ Historic legends</small>
+              <div className="cmp-qhead-row">
+                <small className="cmp-qhead-leg">★ Historic legends</small>
+                <button type="button" className="linklike cmp-browse-all" onClick={() => setScope('legends')}>
+                  Browse all {historicPool.length} →
+                </button>
+              </div>
               <div className="cmp-quick-chips">
                 {quickLegends.map((leg) => (
                   <button
@@ -355,13 +422,13 @@ function PlayerPickerCard({
           )}
         </div>
       ) : (
-        <div className="cmp-hits">
+        <div className={`cmp-hits ${scope === 'legends' ? 'cmp-hits-tall' : ''}`}>
           {scope !== 'active' &&
-            matchingLegends.slice(0, scope === 'legends' ? 24 : 6).map((leg) => (
+            (scope === 'legends' ? matchingLegends : matchingLegends.slice(0, 10)).map((leg) => (
               <button key={leg.id} type="button" className="hit cmp-hit-leg" onClick={() => onSelect(leg.id)}>
-                <span className="hit-badge cmp-leg-badge">HOF</span>
+                <span className="hit-badge cmp-leg-badge">{leg.position}</span>
                 <b>{leg.name}</b>
-                <small>{[leg.position, leg.teamAbbr, leg.eraLabel].filter(Boolean).join(' · ')}</small>
+                <small>{[leg.teamAbbr, leg.eraLabel].filter(Boolean).join(' · ')}</small>
               </button>
             ))}
 
