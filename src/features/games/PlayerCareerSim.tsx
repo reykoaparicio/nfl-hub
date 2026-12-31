@@ -169,6 +169,7 @@ export default function PlayerCareerSim({
   const handleDownloadSlab = () => {
     if (!finalEval) return
     exportSeasonSlabPng({
+      league,
       playerName: sim.playerName,
       posTitle: posMeta.title,
       posId: posMeta.id,
@@ -188,7 +189,7 @@ export default function PlayerCareerSim({
         short: t.short,
         label: t.label,
         score: sim.scores[i] ?? 80,
-        source: sim.sourcePlayers[i] ?? 'NFL Star',
+        source: sim.sourcePlayers[i] ?? (isCfb ? 'CFB Star' : 'NFL Star'),
       })),
       bestTraitLabel: `${finalEval.biggestStrength.label} (${finalEval.biggestStrength.score})`,
       weakTraitLabel: `${finalEval.weakestLink.label} (${finalEval.weakestLink.score})`,
@@ -224,7 +225,7 @@ export default function PlayerCareerSim({
 
   const statusTag =
     sim.phase === 'week6_adjust' ? 'WEEK 6 · STRATEGY DECISION'
-      : sim.phase === 'week12_primetime' ? 'WEEK 12 · SUNDAY NIGHT FOOTBALL'
+      : sim.phase === 'week12_primetime' ? (isCfb ? 'WEEK 12 · SATURDAY NIGHT PRIMETIME' : 'WEEK 12 · SUNDAY NIGHT FOOTBALL')
         : sim.phase === 'playoff_live' && po ? `${isCfb ? 'CFP PLAYOFFS' : 'NFL PLAYOFFS'} · ${po.stageTitle}`
           : done ? 'SEASON FINAL'
             : `WEEK ${Math.min(17, regGames.length + 1)} OF 17`
@@ -763,12 +764,12 @@ export default function PlayerCareerSim({
         const inspectedIdx = activeTraitIdx ?? bestIdx
         const inspectedTrait = sim.traits[inspectedIdx]
         const inspectedScore = sim.scores[inspectedIdx] ?? 85
-        const inspectedSrc = sim.sourcePlayers[inspectedIdx] ?? 'NFL Star'
+        const inspectedSrc = sim.sourcePlayers[inspectedIdx] ?? (isCfb ? 'CFB Star' : 'NFL Star')
         const awardIcon = (cat: string, lbl: string) => {
-          if (lbl.includes('Super Bowl') || lbl.includes('Champion')) return '🏆'
-          if (lbl.includes('MVP')) return '🥇'
-          if (lbl.includes('Player of the Year')) return '🎖️'
-          if (lbl.includes('All-Pro')) return '🛡️'
+          if (lbl.includes('Super Bowl') || lbl.includes('Champion') || lbl.includes('CFP Finalist')) return '🏆'
+          if (lbl.includes('MVP') || lbl.includes('Heisman')) return '🥇'
+          if (lbl.includes('Player of the Year') || lbl.includes('Award')) return '🎖️'
+          if (lbl.includes('All-Pro') || lbl.includes('All-American') || lbl.includes('All-Conf')) return '🛡️'
           if (lbl.includes('Triple Crown') || lbl.includes('Leader') || lbl.includes('Title')) return '👑'
           if (cat === 'milestone') return '💎'
           return '⭐'
@@ -901,7 +902,7 @@ export default function PlayerCareerSim({
                           onMouseEnter={() => setActiveTraitIdx(i)}
                           onFocus={() => setActiveTraitIdx(i)}
                           onClick={() => setActiveTraitIdx(i)}
-                          title={`${tr.label} (${val}) · From ${sim.sourcePlayers[i] ?? 'NFL Star'}`}
+                          title={`${tr.label} (${val}) · From ${sim.sourcePlayers[i] ?? (isCfb ? 'CFB Star' : 'NFL Star')}`}
                         >
                           <span className="bs-dna-num num">{val}</span>
                           <div className="bs-dna-track">

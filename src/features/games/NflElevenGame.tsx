@@ -518,6 +518,13 @@ export default function NflElevenGame() {
     [lineup],
   )
 
+  const simTeamInfos = useMemo(() => {
+    const all = [...dir.values()]
+    if (!isCfb) return all
+    const powerhouses = all.filter((x) => CFB_POWERHOUSE_IDS.has(x.team.id))
+    return powerhouses.length >= 12 ? powerhouses : all
+  }, [dir, isCfb])
+
   if (allTeams.length < 6) return <p className="msg">Loading {isCfb ? 'CFB powerhouses' : 'NFL teams'}…</p>
 
   const rows = [1, 2, 3, 4, 5]
@@ -526,21 +533,22 @@ export default function NflElevenGame() {
   const openSim = () => {
     setSimStarted(true)
     setSimulating(true)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   return (
     <>
       {simStarted && phase === 'done' && simStarters.length === SLOTS.length && (
-        <div hidden={!simulating}>
+        <div style={{ display: simulating ? 'block' : 'none' }}>
           <SeasonSimulator
             starters={simStarters}
-            teamInfos={isCfb ? [...dir.values()].filter((x) => CFB_POWERHOUSE_IDS.has(x.team.id)) : [...dir.values()]}
+            teamInfos={simTeamInfos}
             onBackToField={() => setSimulating(false)}
             onNewDraft={handleReset}
           />
         </div>
       )}
-      <div className="g-shell" hidden={simulating}>
+      <div className="g-shell" style={{ display: simulating ? 'none' : undefined }}>
       <div className="g-toolbar">
         <div className="g-hud">
           <span className="g-pill">Drafted: <b className="num">{draftedCount}/11</b></span>

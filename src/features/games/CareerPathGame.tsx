@@ -309,6 +309,35 @@ export default function CareerPathGame() {
       .slice(0, 8)
   }, [q, searchQ.data, guessedNorms, legendByNorm, legendsPool, historicPool, isCfb, photos])
 
+  const missingSuggestionKey = useMemo(
+    () =>
+      debouncedQ.length < 2
+        ? ''
+        : suggestions
+            .filter((s) => !s.headshot && !(s.name in photos))
+            .map((s) => `${s.name}|${s.pos}`)
+            .join(';;'),
+    [debouncedQ, suggestions, photos],
+  )
+
+  useEffect(() => {
+    if (!missingSuggestionKey) return
+    let cancelled = false
+    const targets = missingSuggestionKey.split(';;').map((pair) => {
+      const [name, pos] = pair.split('|')
+      return { name, pos }
+    })
+    void fetchLegendPhotos(targets).then((map) => {
+      if (cancelled) return
+      setPhotos((cur) => {
+        const next = { ...cur }
+        for (const t of targets) next[t.name] = map.get(t.name) ?? ''
+        return next
+      })
+    })
+    return () => { cancelled = true }
+  }, [missingSuggestionKey])
+
   const reset = (nextMode: 'daily' | 'endless', bump = false) => {
     setMode(nextMode)
     if (bump) setNonce((n) => n + 1)
@@ -527,7 +556,7 @@ export default function CareerPathGame() {
                 {suggestions.map((p) => (
                   <button key={p.norm} type="button" className="hit" onClick={() => submitGuess(p)}>
                     {p.headshot ? (
-                      <img src={p.headshot} alt="" width={28} height={28} className="cmp-hit-img" />
+                      <img src={p.headshot} alt="" width={28} height={28} className="cmp-hit-img" referrerPolicy="no-referrer" />
                     ) : (
                       <span className="hit-badge">{p.pos}</span>
                     )}

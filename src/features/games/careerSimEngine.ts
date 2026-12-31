@@ -372,23 +372,25 @@ function buildWeek12Decision(state: SingleSeasonState): SeasonDecision {
   const opp = state.week12Opp
   const o1 = week12PlayOdds(state, 'c1')
   const o2 = week12PlayOdds(state, 'c2')
+  const isCfb = state.league === 'cfb'
   const o3 = week12PlayOdds(state, 'c3')
   const bug: SeasonScorebug = {
-    stage: 'SUNDAY NIGHT FOOTBALL',
+    stage: isCfb ? 'SATURDAY NIGHT PRIMETIME' : 'SUNDAY NIGHT FOOTBALL',
     clock: 'Q4 · 0:46',
     situation: '4TH & 3 · OPP 26',
     usScore: 21,
     oppScore: 24,
     opponent: opp,
   }
+  const ptPrefix = isCfb ? 'Primetime' : 'SNF'
 
   if (state.pos === 'QB') {
     return {
       id: 'week12_primetime',
       category: 'clutch',
       eyebrow: `WEEK 12 PRIMETIME · ${state.regWins}–${state.regLosses} VS ${opp.abbr}`,
-      title: 'SNF Game-Winning Drive — Call the Play',
-      prompt: `National TV spotlight against the ${opp.name}. Down 3 with 46 seconds left — lean on your strongest ratings:`,
+      title: `${ptPrefix} Game-Winning Drive — Call the Play`,
+      prompt: `National TV spotlight against ${opp.name}. Down 3 with 46 seconds left — lean on your strongest ratings:`,
       scorebug: bug,
       choices: [
         { id: 'c1', label: 'Deep Seam Shot to the End Zone', tag: `USES ${a[0]} ARM · ${a[7]} REL`, detail: 'Rip a laser over the linebacker straight into the back pylon.', badge: o1.badge, badgeTone: o1.tone },
@@ -402,7 +404,7 @@ function buildWeek12Decision(state: SingleSeasonState): SeasonDecision {
       id: 'week12_primetime',
       category: 'clutch',
       eyebrow: `WEEK 12 PRIMETIME · ${state.regWins}–${state.regLosses} VS ${opp.abbr}`,
-      title: 'SNF Spotlight — Demand the Ball on 4th Down',
+      title: `${ptPrefix} Spotlight — Demand the Ball on 4th Down`,
       prompt: `The ${opp.name} roll double coverage toward you with 46 seconds left. Tell your QB what route to throw:`,
       scorebug: bug,
       choices: [
@@ -417,7 +419,7 @@ function buildWeek12Decision(state: SingleSeasonState): SeasonDecision {
       id: 'week12_primetime',
       category: 'clutch',
       eyebrow: `WEEK 12 PRIMETIME · ${state.regWins}–${state.regLosses} VS ${opp.abbr}`,
-      title: 'SNF Crunch Time — Ball in Your Belly',
+      title: `${ptPrefix} Crunch Time — Ball in Your Belly`,
       prompt: `${opp.name} stack the box with 46 seconds left. Coach puts the game in your hands:`,
       scorebug: { ...bug, situation: '4TH & 2 · OPP 9' },
       choices: [
@@ -431,7 +433,7 @@ function buildWeek12Decision(state: SingleSeasonState): SeasonDecision {
     id: 'week12_primetime',
     category: 'clutch',
     eyebrow: `WEEK 12 PRIMETIME · ${state.regWins}–${state.regLosses} VS ${opp.abbr}`,
-    title: 'SNF Goal-Line Stand — Make the Stop',
+    title: `${ptPrefix} Goal-Line Stand — Make the Stop`,
     prompt: `${opp.name} are knocking on the door with 46 seconds left. Call the defensive audible:`,
     scorebug: { ...bug, usScore: 24, oppScore: 21, situation: '4TH & 3 · OWN 12' },
     choices: [
@@ -929,7 +931,12 @@ function buildLatePlayoffCall(
   const oTake = latePlayoffOdds(state, 'takeover', margin)
   const oClin = latePlayoffOdds(state, 'clinical', margin)
   const oTeam = latePlayoffOdds(state, 'trust_team', margin)
-  const stageWord = stage === 'SB' ? 'Super Bowl' : stage === 'CONF' ? 'Conference Championship' : 'Playoff'
+  const isCfb = state.league === 'cfb'
+  const stageWord = stage === 'SB'
+    ? (isCfb ? 'National Championship' : 'Super Bowl')
+    : stage === 'CONF'
+      ? (isCfb ? 'CFP Semifinal' : 'Conference Championship')
+      : 'Playoff'
 
   const isMiracle = margin <= -15
   const isComeback = margin <= -9 && margin > -15
@@ -1667,7 +1674,7 @@ export function applySeasonChoice(state: SingleSeasonState, choiceId: string): S
           }
         : {
             tone: 'warn',
-            title: `SNF Thriller Falls Short vs ${opp.abbr} (${wk12Game.usScore}–${wk12Game.oppScore})`,
+            title: `${state.league === 'cfb' ? 'Primetime' : 'SNF'} Thriller Falls Short vs ${opp.abbr} (${wk12Game.usScore}–${wk12Game.oppScore})`,
             body: 'Tough primetime loss — regrouping for the final 5 weeks (Weeks 13–17)…',
           },
     }
@@ -1865,7 +1872,7 @@ export function evaluateBestSeason(state: SingleSeasonState): {
   // 3. Position Stat Milestones & League Crowns (earned strictly from your real stats!)
   if (state.pos === 'QB') {
     if (state.t1 >= 5000) awards.push({ label: '5,000-Yard Club', category: 'milestone', tier: 'purple' })
-    else if (state.t1 >= 4450) awards.push({ label: 'NFL Passing Leader', category: 'milestone', tier: 'purple' })
+    else if (state.t1 >= 4450) awards.push({ label: isCfb ? 'CFB Passing Leader' : 'NFL Passing Leader', category: 'milestone', tier: 'purple' })
     if (state.t2 >= 40) awards.push({ label: '40+ TD Season', category: 'milestone', tier: 'purple' })
     if (state.t4 >= 500) awards.push({ label: '500+ Rush Yds QB', category: 'milestone', tier: 'purple' })
   } else if (state.pos === 'WR') {
@@ -1878,12 +1885,12 @@ export function evaluateBestSeason(state: SingleSeasonState): {
     if (state.t3 >= 14) awards.push({ label: '14+ Receiving TDs', category: 'milestone', tier: 'purple' })
   } else if (state.pos === 'RB') {
     if (state.t1 >= 2000) awards.push({ label: '2,000-Yard Club', category: 'milestone', tier: 'gold' })
-    else if (state.t1 >= 1450) awards.push({ label: 'NFL Rushing Title', category: 'milestone', tier: 'purple' })
+    else if (state.t1 >= 1450) awards.push({ label: isCfb ? 'CFB Rushing Leader' : 'NFL Rushing Title', category: 'milestone', tier: 'purple' })
     if (state.t1 >= 1000 && state.t3 >= 500) awards.push({ label: '1,000 / 500 Dual-Threat', category: 'milestone', tier: 'purple' })
     if (state.t2 + state.t4 >= 16) awards.push({ label: '16+ Total TDs', category: 'milestone', tier: 'purple' })
   } else {
     if (state.t2 >= 20) awards.push({ label: '20-Sack Club', category: 'milestone', tier: 'gold' })
-    else if (state.t2 >= 14.5) awards.push({ label: 'NFL Sack Leader', category: 'milestone', tier: 'purple' })
+    else if (state.t2 >= 14.5) awards.push({ label: isCfb ? 'CFB Sack Leader' : 'NFL Sack Leader', category: 'milestone', tier: 'purple' })
     if (state.t3 >= 6) awards.push({ label: 'Ball-Hawk (6+ INTs)', category: 'milestone', tier: 'purple' })
     if (state.t1 >= 100) awards.push({ label: '100+ Tackle Anchor', category: 'milestone', tier: 'purple' })
   }
@@ -1899,14 +1906,14 @@ export function evaluateBestSeason(state: SingleSeasonState): {
     label: state.traits[bestIdx]?.label ?? 'Top Trait',
     short: state.traits[bestIdx]?.short ?? 'TOP',
     score: state.scores[bestIdx] ?? 90,
-    sourcePlayer: state.sourcePlayers[bestIdx] ?? 'NFL Star',
+    sourcePlayer: state.sourcePlayers[bestIdx] ?? (isCfb ? 'CFB Star' : 'NFL Star'),
     note: 'carried your biggest moments all season long',
   }
   const weakestLink: BuildTraitBreakdown = {
     label: state.traits[worstIdx]?.label ?? 'Weakest Trait',
     short: state.traits[worstIdx]?.short ?? 'LOW',
     score: state.scores[worstIdx] ?? 80,
-    sourcePlayer: state.sourcePlayers[worstIdx] ?? 'NFL Star',
+    sourcePlayer: state.sourcePlayers[worstIdx] ?? (isCfb ? 'CFB Star' : 'NFL Star'),
     note: 'was the one area opposing defenses tried to exploit',
   }
 

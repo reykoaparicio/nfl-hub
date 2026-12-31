@@ -320,6 +320,7 @@ export function exportBracketPng(
 }
 
 export interface SeasonSlabExportInput {
+  league?: 'nfl' | 'cfb'
   playerName: string
   posTitle: string
   posId: string
@@ -341,6 +342,7 @@ export interface SeasonSlabExportInput {
 }
 
 export function exportSeasonSlabPng(d: SeasonSlabExportInput) {
+  const isCfb = d.league === 'cfb'
   const W = 900
   const H = 1220
   const canvas = document.createElement('canvas')
@@ -391,7 +393,7 @@ export function exportSeasonSlabPng(d: SeasonSlabExportInput) {
   ctx.textAlign = 'left'
   ctx.font = '800 13px Inter, system-ui, sans-serif'
   ctx.fillStyle = '#f5c542'
-  ctx.fillText(`CANTON ARCHIVES · ${formatExportStamp().toUpperCase()} · EDITION 1/1`, 92, 104)
+  ctx.fillText(`${isCfb ? 'COLLEGE HALL ARCHIVES' : 'CANTON ARCHIVES'} · ${formatExportStamp().toUpperCase()} · EDITION 1/1`, 92, 104)
 
   ctx.font = '900 32px Inter, system-ui, sans-serif'
   ctx.fillStyle = '#eef0f3'
@@ -439,7 +441,7 @@ export function exportSeasonSlabPng(d: SeasonSlabExportInput) {
   ctx.fillText(`#${d.nflRank}`, 184, cy + 4)
   ctx.font = '800 13px Inter, system-ui, sans-serif'
   ctx.fillStyle = '#9aa3b2'
-  ctx.fillText(`NFL ${d.posId} THIS YEAR`, 184, cy + 36)
+  ctx.fillText(`${isCfb ? 'CFB' : 'NFL'} ${d.posId} THIS YEAR`, 184, cy + 36)
 
   // Center Gauge Ring
   ctx.beginPath()
@@ -506,7 +508,7 @@ export function exportSeasonSlabPng(d: SeasonSlabExportInput) {
   ctx.fillStyle = '#8b919b'
   ctx.fillText('TROPHY CASE & ACCOMPLISHMENTS', 92, 614)
 
-  const awardsToShow = d.awards.length > 0 ? d.awards.slice(0, 6) : ['Solid NFL Campaign']
+  const awardsToShow = d.awards.length > 0 ? d.awards.slice(0, 6) : [isCfb ? 'Solid CFB Campaign' : 'Solid NFL Campaign']
   let ax = 92
   let ay = 640
   ctx.font = '800 15px Inter, system-ui, sans-serif'
@@ -575,8 +577,8 @@ export function exportSeasonSlabPng(d: SeasonSlabExportInput) {
   ctx.textAlign = 'center'
   ctx.font = '800 16px Inter, system-ui, sans-serif'
   ctx.fillStyle = '#8b919b'
-  ctx.fillText('NFLHub · Build a Player Certified Collector Slab', W / 2, H - 64)
+  ctx.fillText(isCfb ? 'CFBHub · Build a CFB Star Certified Collector Slab' : 'NFLHub · Build a Player Certified Collector Slab', W / 2, H - 64)
 
   const slug = d.playerName.toLowerCase().replace(/[^a-z0-9]+/g, '-')
-  triggerDownload(canvas, `nflhub-slab-${slug}.png`)
+  triggerDownload(canvas, `${isCfb ? 'cfbhub' : 'nflhub'}-slab-${slug}.png`)
 }

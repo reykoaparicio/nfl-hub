@@ -401,6 +401,11 @@ export default function BuildPlayerGame() {
     ? photos[currentPlayer.name] ?? leaderPhotos.get(currentPlayer.name.toLowerCase())
     : undefined
   const archetype = finished ? getArchetype(posMeta.id, filledScores) : null
+  const openCareerSim = () => {
+    setCareerStarted(true)
+    setViewingCareer(true)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
 
   return (
     <div className="g-shell">
@@ -434,10 +439,7 @@ export default function BuildPlayerGame() {
               <button
                 type="button"
                 className="signin-btn"
-                onClick={() => {
-                  setCareerStarted(true)
-                  setViewingCareer(true)
-                }}
+                onClick={openCareerSim}
               >
                 {careerStarted ? 'View season results →' : 'Simulate season →'}
               </button>

@@ -118,6 +118,7 @@ function TeamPairPicker({
   const [checking, setChecking] = useState(false)
   const [showHint, setShowHint] = useState(false)
   const [err, setErr] = useState<string | null>(null)
+  const [legendPhotos, setLegendPhotos] = useState<Record<string, string>>({})
   const inputRef = useRef<HTMLInputElement>(null)
   const debounced = useDebounced(q.trim(), 200)
 
@@ -186,6 +187,36 @@ function TeamPairPicker({
     return out.slice(0, 10)
   }, [q, searchQ.data, legends, isCfb])
 
+  // Prefetch real portraits for retired legends & transfer players right in the search dropdown
+  const missingLegendKey = useMemo(
+    () =>
+      debounced.length < 2
+        ? ''
+        : options
+            .filter((o) => !o.headshot && !(o.name in legendPhotos))
+            .map((o) => `${o.name}|${o.pos}`)
+            .join(';;'),
+    [debounced, options, legendPhotos],
+  )
+
+  useEffect(() => {
+    if (!missingLegendKey) return
+    let cancelled = false
+    const targets = missingLegendKey.split(';;').map((pair) => {
+      const [name, pos] = pair.split('|')
+      return { name, pos }
+    })
+    void fetchLegendPhotos(targets).then((map) => {
+      if (cancelled) return
+      setLegendPhotos((cur) => {
+        const next = { ...cur }
+        for (const t of targets) next[t.name] = map.get(t.name) ?? ''
+        return next
+      })
+    })
+    return () => { cancelled = true }
+  }, [missingLegendKey])
+
   const verify = async (opt: SearchOption) => {
     if (checking) return
     const norm = normalizeName(opt.name)
@@ -196,7 +227,7 @@ function TeamPairPicker({
 
     // Fast path: curated career history already confirms both teams!
     if (opt.legendTeams && opt.legendTeams.includes(rowTeam.id) && opt.legendTeams.includes(colTeam.id)) {
-      let headshot = opt.headshot
+      let headshot: string | undefined = opt.headshot || legendPhotos[opt.name] || undefined
       if (!headshot) {
         setChecking(true)
         try {
@@ -317,23 +348,26 @@ function TeamPairPicker({
           {!searchQ.isFetching && debounced.length >= 2 && options.length === 0 && (
             <p className="hint">No matching players found.</p>
           )}
-          {options.map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              className="hit"
-              disabled={checking}
-              onClick={() => { void verify(opt) }}
-            >
-              {opt.headshot ? (
-                <img src={opt.headshot} alt="" width={28} height={28} className="hit-img cmp-hit-img" />
-              ) : (
-                <span className="hit-badge">{opt.pos}</span>
-              )}
-              <b>{opt.name}</b>
-              <small>{opt.sub}</small>
-            </button>
-          ))}
+          {options.map((opt) => {
+            const img = opt.headshot ?? legendPhotos[opt.name]
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                className="hit"
+                disabled={checking}
+                onClick={() => { void verify(opt) }}
+              >
+                {img ? (
+                  <img src={img} alt="" width={28} height={28} className="hit-img cmp-hit-img" referrerPolicy="no-referrer" />
+                ) : (
+                  <span className="hit-badge">{opt.pos}</span>
+                )}
+                <b>{opt.name}</b>
+                <small>{opt.sub}</small>
+              </button>
+            )
+          })}
         </div>
       </div>
     </div>
