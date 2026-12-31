@@ -829,7 +829,11 @@ export default function NflElevenGame() {
             <div className="gp-head">
               <div>
                 <b>🏆 Championship Trophy Case</b>
-                <small>Your saved Super Bowl–winning Starting 11 lineups</small>
+                <small>
+                  {isCfb
+                    ? 'Your saved National Championship–winning Starting 11 lineups'
+                    : 'Your saved Super Bowl–winning Starting 11 lineups'}
+                </small>
               </div>
               <button type="button" className="auth-close" onClick={() => setShowTrophies(false)} aria-label="Close">×</button>
             </div>
@@ -838,7 +842,11 @@ export default function NflElevenGame() {
                 <div className="trophy-card" key={d.id}>
                   <div className="tc-head">
                     <div>
-                      <b>{d.undefeated ? '🏆 20-0 Undefeated Champs' : `🏆 ${d.record} Super Bowl Champs`}</b>
+                      <b>
+                        {d.undefeated
+                          ? `🏆 ${d.record} Undefeated Champs`
+                          : `🏆 ${d.record} ${isCfb ? 'National Champs' : 'Super Bowl Champs'}`}
+                      </b>
                       <small>{d.savedAt} · Grade {d.grade} ({d.ovr} OVR) · MVP: {d.mvpName}</small>
                     </div>
                     <button

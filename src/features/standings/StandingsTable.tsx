@@ -1,6 +1,7 @@
 import { Fragment } from 'react'
 import { Link } from 'react-router-dom'
 import type { StandingRow } from '../../api'
+import { useLeague } from '../../lib/league'
 import { getClinchInfo, HUNT_INFO } from './clincher'
 
 const PLAYOFF_SPOTS = 7
@@ -24,15 +25,18 @@ function streakClass(streak: string): string {
   return ''
 }
 
-function tiebreakerTip(r: StandingRow): string {
+function tiebreakerTip(r: StandingRow, isCfb: boolean): string {
   const parts = [
-    r.seed != null ? `Seed #${r.seed}` : null,
+    r.seed != null && !isCfb ? `Seed #${r.seed}` : null,
     `Rec ${r.wins}-${r.losses}${r.ties ? `-${r.ties}` : ''}`,
-    r.div ? `Div ${r.div}` : null,
     r.conf ? `Conf ${r.conf}` : null,
+    !isCfb && r.div ? `Div ${r.div}` : null,
     r.road ? `Road ${r.road}` : null,
     r.diff ? `Diff ${r.diff}` : null,
   ].filter(Boolean)
+  if (isCfb) {
+    return `${r.team.name} · ${parts.join(' · ')}`
+  }
   const role =
     r.seed === 1 ? 'Conference #1 Seed (First-Round Bye)'
       : r.seed != null && r.seed <= 4 ? 'Division Leader Seed (#1–#4)'
@@ -42,6 +46,7 @@ function tiebreakerTip(r: StandingRow): string {
 }
 
 export default function StandingsTable({ rows, showSeed, showCutoff, highlight = [] }: Props) {
+  const { isCfb } = useLeague()
   const colSpan = showSeed ? 14 : 13
 
   return (
@@ -58,14 +63,14 @@ export default function StandingsTable({ rows, showSeed, showCutoff, highlight =
         </thead>
         <tbody>
           {rows.map((r, idx) => {
-            const clinch = getClinchInfo(r.clincher)
-            const inPlayoffs = r.seed != null && r.seed <= PLAYOFF_SPOTS
+            const clinch = isCfb ? null : getClinchInfo(r.clincher)
+            const inPlayoffs = !isCfb && r.seed != null && r.seed <= PLAYOFF_SPOTS
             const eliminated = clinch?.tone === 'out'
-            const fighting = !inPlayoffs && !eliminated && r.seed != null
+            const fighting = !isCfb && !inPlayoffs && !eliminated && r.seed != null
             const badge = clinch ?? (fighting ? HUNT_INFO : null)
             const barClass = inPlayoffs ? 'in' : fighting ? 'hunt' : ''
-            const afterCutoff = Boolean(showCutoff && idx === PLAYOFF_SPOTS)
-            const tbTip = tiebreakerTip(r)
+            const afterCutoff = Boolean(!isCfb && showCutoff && idx === PLAYOFF_SPOTS)
+            const tbTip = tiebreakerTip(r, isCfb)
             const seedTier =
               r.seed === 1 ? 'top'
                 : r.seed != null && r.seed <= 4 ? 'div'

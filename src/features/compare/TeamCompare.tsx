@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTeamDirectory, type TeamInfo } from '../../hooks/useTeamDirectory'
 import { readableColor } from '../../lib/color'
+import { useLeague } from '../../lib/league'
 import { getClinchInfo } from '../standings/clincher'
 
 const parseSigned = (v: string) => Number(String(v).replace(/^\+/, '')) || 0
@@ -22,11 +23,13 @@ function TeamPicker({
   label,
   teams,
   otherId,
+  isCfb,
   onPick,
 }: {
   label: string
   teams: TeamInfo[]
   otherId: string
+  isCfb: boolean
   onPick: (id: string) => void
 }) {
   const [q, setQ] = useState('')
@@ -44,7 +47,7 @@ function TeamPicker({
           className="prof-search cmp-input"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Filter NFL teams…"
+          placeholder={isCfb ? 'Filter CFB schools…' : 'Filter NFL teams…'}
         />
       </label>
       <div className="team-picker tcmp-picker">
@@ -87,6 +90,7 @@ export default function TeamCompare({
   idB: string
   onSet: (slot: 'ta' | 'tb', id: string) => void
 }) {
+  const { isCfb } = useLeague()
   const { dir } = useTeamDirectory()
   const allTeams = useMemo(
     () => [...dir.values()].sort((a, b) => a.team.name.localeCompare(b.team.name)),
@@ -96,20 +100,20 @@ export default function TeamCompare({
   const a = idA ? dir.get(idA) : undefined
   const b = idB ? dir.get(idB) : undefined
 
-  if (dir.size === 0) return <p className="msg">Loading NFL teams…</p>
+  if (dir.size === 0) return <p className="msg">Loading {isCfb ? 'CFB schools' : 'NFL teams'}…</p>
 
   if (!a || !b) {
     return (
       <>
         <div className="cmp-slots">
           {a ? <TeamPreview info={a} onClear={() => onSet('ta', '')} /> : (
-            <TeamPicker label="Team 1" teams={allTeams} otherId={idB} onPick={(id) => onSet('ta', id)} />
+            <TeamPicker label={isCfb ? 'School 1' : 'Team 1'} teams={allTeams} otherId={idB} isCfb={isCfb} onPick={(id) => onSet('ta', id)} />
           )}
           {b ? <TeamPreview info={b} onClear={() => onSet('tb', '')} /> : (
-            <TeamPicker label="Team 2" teams={allTeams} otherId={idA} onPick={(id) => onSet('tb', id)} />
+            <TeamPicker label={isCfb ? 'School 2' : 'Team 2'} teams={allTeams} otherId={idA} isCfb={isCfb} onPick={(id) => onSet('tb', id)} />
           )}
         </div>
-        <p className="msg">Pick two NFL teams above to compare them head to head.</p>
+        <p className="msg">Pick two {isCfb ? 'CFB schools' : 'NFL teams'} above to compare them head to head.</p>
       </>
     )
   }
@@ -196,16 +200,25 @@ export default function TeamCompare({
   const clinchA = getClinchInfo(a.row.clincher)
   const clinchB = getClinchInfo(b.row.clincher)
 
-  const splits: [string, string, string][] = [
-    ['Division', a.division, b.division],
-    ['Record', `${a.row.wins}-${a.row.losses}${a.row.ties ? `-${a.row.ties}` : ''} (${a.row.pct})`, `${b.row.wins}-${b.row.losses}${b.row.ties ? `-${b.row.ties}` : ''} (${b.row.pct})`],
-    ['Playoff Seed', a.row.seed ? `#${a.row.seed} ${a.conf}` : '–', b.row.seed ? `#${b.row.seed} ${b.conf}` : '–'],
-    ['Status', clinchA?.short ?? (a.row.seed && a.row.seed <= 7 ? 'In playoffs' : 'In the hunt'), clinchB?.short ?? (b.row.seed && b.row.seed <= 7 ? 'In playoffs' : 'In the hunt')],
-    ['Home', a.row.home || '–', b.row.home || '–'],
-    ['Away', a.row.road || '–', b.row.road || '–'],
-    ['vs Division', a.row.div || '–', b.row.div || '–'],
-    ['Streak', a.row.streak || '–', b.row.streak || '–'],
-  ]
+  const splits: [string, string, string][] = isCfb
+    ? [
+        ['Conference', a.division || a.conf, b.division || b.conf],
+        ['Record', `${a.row.wins}-${a.row.losses}${a.row.ties ? `-${a.row.ties}` : ''} (${a.row.pct})`, `${b.row.wins}-${b.row.losses}${b.row.ties ? `-${b.row.ties}` : ''} (${b.row.pct})`],
+        ['vs Conference', a.row.conf || '–', b.row.conf || '–'],
+        ['Home', a.row.home || '–', b.row.home || '–'],
+        ['Away', a.row.road || '–', b.row.road || '–'],
+        ['Streak', a.row.streak || '–', b.row.streak || '–'],
+      ]
+    : [
+        ['Division', a.division, b.division],
+        ['Record', `${a.row.wins}-${a.row.losses}${a.row.ties ? `-${a.row.ties}` : ''} (${a.row.pct})`, `${b.row.wins}-${b.row.losses}${b.row.ties ? `-${b.row.ties}` : ''} (${b.row.pct})`],
+        ['Playoff Seed', a.row.seed ? `#${a.row.seed} ${a.conf}` : '–', b.row.seed ? `#${b.row.seed} ${b.conf}` : '–'],
+        ['Status', clinchA?.short ?? (a.row.seed && a.row.seed <= 7 ? 'In playoffs' : 'In the hunt'), clinchB?.short ?? (b.row.seed && b.row.seed <= 7 ? 'In playoffs' : 'In the hunt')],
+        ['Home', a.row.home || '–', b.row.home || '–'],
+        ['Away', a.row.road || '–', b.row.road || '–'],
+        ['vs Division', a.row.div || '–', b.row.div || '–'],
+        ['Streak', a.row.streak || '–', b.row.streak || '–'],
+      ]
 
   return (
     <>

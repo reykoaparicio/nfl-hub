@@ -649,7 +649,7 @@ export default function SeasonSimulator({
                       <span className="sim-po-pill bye">BYE</span>
                     </div>
                     <div className="sim-po-bye-body">
-                      <b>#1 Seed First-Round Bye</b>
+                      <b>{isCfb ? 'Top-4 Seed First-Round Bye' : '#1 Seed First-Round Bye'}</b>
                       <small>Clinched with {outcome.regWins} regular-season wins</small>
                     </div>
                   </div>

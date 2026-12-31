@@ -230,7 +230,11 @@ export default function SearchPalette({ onClose }: { onClose: () => void }) {
         <input
           ref={inputRef}
           value={q}
-          placeholder="Jump to Game Center, 'Mahomes vs Allen', teams, players…"
+          placeholder={
+            isCfb
+              ? "Jump to Game Center, 'Arch Manning vs Jeremiah Smith', schools, players…"
+              : "Jump to Game Center, 'Mahomes vs Allen', teams, players…"
+          }
           onChange={(e) => { setQ(e.target.value); setCursor(0) }}
         />
         <div className="palette-results" ref={listRef}>

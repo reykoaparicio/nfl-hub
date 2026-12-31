@@ -345,6 +345,7 @@ function LeaderCard({
   featured: boolean
   onCompare: (idA: string, idB: string, title?: string) => void
 }) {
+  const { isCfb } = useLeague()
   const [expanded, setExpanded] = useState(false)
   const gMeta = GROUP_META[cat.group]
   const unitInfo = CAT_UNIT[cat.name]
@@ -419,7 +420,7 @@ function LeaderCard({
               <div className="ldr-hero-name-row">
                 <b>{top.name}</b>
                 {(multiCatCounts.get(top.id) ?? 0) >= 2 && (
-                  <span className="ldr-multi-tag" title={`Top 5 in ${multiCatCounts.get(top.id)} NFL stat categories`}>
+                  <span className="ldr-multi-tag" title={`Top 5 in ${multiCatCounts.get(top.id)} ${isCfb ? 'FBS' : 'NFL'} stat categories`}>
                     ★ {multiCatCounts.get(top.id)}× Top 5
                   </span>
                 )}

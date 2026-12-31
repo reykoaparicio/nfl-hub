@@ -383,8 +383,8 @@ export default function PlayerCareerSim({
                 </>
               ) : isBye ? (
                 <div className="sim-po-bye-body">
-                  <b>#1 Seed First-Round Bye</b>
-                  <small>Automatic advance to Divisional</small>
+                  <b>{isCfb ? 'Top-4 Seed First-Round Bye' : '#1 Seed First-Round Bye'}</b>
+                  <small>{isCfb ? 'Automatic advance to CFP Quarterfinal' : 'Automatic advance to Divisional'}</small>
                 </div>
               ) : (
                 <div className="sim-po-locked-body">

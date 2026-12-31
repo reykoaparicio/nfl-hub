@@ -13,7 +13,7 @@ export const CFB_TEAM_ID: Record<string, string> = {
   MIZ: '142', PITT: '221', STAN: '24', UCLA: '26', CAL: '25', MSU: '127', GT: '59', BAY: '239',
   SYR: '183', DUKE: '150', WAKE: '154', ORST: '204', TTU: '2641', SC: '2579', TCU: '2628', SMU: '2567',
   ARIZ: '12', BC: '103', MINN: '135',
-  VAN: '238', ISU: '66', NU: '77', UVA: '258', HOU: '248', MSST: '344', ILL: '356', PUR: '2509', USF: '58', UNLV: '2439',
+  VAN: '238', ISU: '66', NU: '77', UVA: '258', HOU: '248', MSST: '344', ILL: '356', PUR: '2509', USF: '58', UNLV: '2439', TULN: '2655',
 }
 
 /** 32 iconic CFB powerhouse programs for the CFB 11 Slot Machine reel & Build a Star offers. */
@@ -169,7 +169,7 @@ const RAW_TRANSFERS: RawTransfer[] = [
   ['Jayden Maiava', 'QB', ['UGA', 'USC']],
   ['Sam Leavitt', 'QB', ['MSU', 'ASU', 'LSU']],
   ['DJ Lagway', 'QB', ['FLA', 'BAY']],
-  ['Darian Mensah', 'QB', ['DUKE', 'MIA']],
+  ['Darian Mensah', 'QB', ['TULN', 'DUKE', 'MIA']],
   ['Dylan Raiola', 'QB', ['NEB', 'ORE']],
   ['Josh Hoover', 'QB', ['TCU', 'IU']],
   ['Rocco Becht', 'QB', ['ISU', 'PSU']],

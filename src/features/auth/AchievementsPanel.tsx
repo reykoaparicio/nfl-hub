@@ -4,6 +4,7 @@ import {
   type AchievementCategory,
   useAchievements,
 } from '../../lib/achievements'
+import { useLeague } from '../../lib/league'
 import { useAuth } from './authContext'
 
 type Filter = 'all' | AchievementCategory
@@ -25,6 +26,7 @@ const RARITY_LABEL = {
 } as const
 
 export default function AchievementsPanel({ compact = false }: { compact?: boolean }) {
+  const { isCfb } = useLeague()
   const { user, openAuth } = useAuth()
   const { saved, pending, unlockedCount, pendingCount, totalCount, points, totalPoints } = useAchievements(user?.uid)
   const [cat, setCat] = useState<Filter>('all')
@@ -50,7 +52,7 @@ export default function AchievementsPanel({ compact = false }: { compact?: boole
             <small>
               {pendingCount > 0
                 ? `You earned ${pendingCount} unsaved achievement${pendingCount > 1 ? 's' : ''} this session! Sign in now to lock ${pendingCount > 1 ? 'them' : 'it'} onto your profile before leaving.`
-                : 'Achievements only save when you are signed in. Sign in or create a free account to track your Canton Trophy Case.'}
+                : `Achievements only save when you are signed in. Sign in or create a free account to track your ${isCfb ? 'Trophy Case' : 'Canton Trophy Case'}.`}
             </small>
           </div>
           <div className="ach-gate-btns">
@@ -93,7 +95,7 @@ export default function AchievementsPanel({ compact = false }: { compact?: boole
               className={`ach-tab ${cat === c.id ? 'on' : ''}`}
               onClick={() => setCat(c.id)}
             >
-              {c.label}
+              {c.id === 'games' && isCfb ? 'CFB 11 & Arcade' : c.label}
             </button>
           ))}
         </div>
