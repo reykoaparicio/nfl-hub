@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import { useLeague } from '../../lib/league'
 import { getCityTheme, type StickerKind } from './cityThemes'
 
 function StickerArt({ kind }: { kind: StickerKind }) {
@@ -503,6 +504,89 @@ function StickerArt({ kind }: { kind: StickerKind }) {
           <circle cx="32" cy="32" r="5" fill="#ffe17d" />
         </svg>
       )
+    case 'stadium':
+      return (
+        <svg viewBox="0 0 82 58" className="stk-svg" aria-hidden="true">
+          <rect x="4" y="4" width="74" height="50" rx="12" fill="#141e2b" stroke="#f4f6f9" strokeWidth="2.5" />
+          {/* light towers */}
+          <line x1="20" y1="14" x2="20" y2="28" stroke="#cfd8e3" strokeWidth="2" />
+          <line x1="62" y1="14" x2="62" y2="28" stroke="#cfd8e3" strokeWidth="2" />
+          <rect x="15" y="11" width="10" height="4.5" rx="1.5" fill="#ffe58f" />
+          <rect x="57" y="11" width="10" height="4.5" rx="1.5" fill="#ffe58f" />
+          {/* bowl */}
+          <path d="M12 28 C12 22 70 22 70 28 L66 44 C66 47 16 47 16 44 Z" fill="#2c3a4d" stroke="#d9e2ec" strokeWidth="1.5" />
+          {/* green turf inside */}
+          <ellipse cx="41" cy="29" rx="22" ry="5.5" fill="#26a96c" />
+          <path d="M29 29 H53 M35 26.5 V31.5 M41 26 V32 M47 26.5 V31.5" stroke="#eef5f0" strokeWidth="1.1" opacity=".85" />
+          {/* arched portals */}
+          <path d="M22 44 V37 A3 3 0 0 1 28 37 V44 M38 44 V37 A3 3 0 0 1 44 37 V44 M54 44 V37 A3 3 0 0 1 60 37 V44" fill="#141e2b" />
+        </svg>
+      )
+    case 'bell-tower':
+      return (
+        <svg viewBox="0 0 60 74" className="stk-svg" aria-hidden="true">
+          <rect x="4" y="4" width="52" height="66" rx="12" fill="#1d1a24" stroke="#f4f6f9" strokeWidth="2.5" />
+          {/* spire & dome */}
+          <line x1="30" y1="9" x2="30" y2="16" stroke="#f5c542" strokeWidth="2" strokeLinecap="round" />
+          <path d="M21 25 C21 17 39 17 39 25 Z" fill="#f5c542" />
+          {/* belfry */}
+          <rect x="20" y="25" width="20" height="12" fill="#d8cfc2" />
+          <path d="M26 37 V29 A4 4 0 0 1 34 29 V37 Z" fill="#2b2633" />
+          {/* clock face */}
+          <rect x="18" y="37" width="24" height="25" rx="1" fill="#c9bfb0" />
+          <circle cx="30" cy="46" r="5" fill="#fff7e2" stroke="#5b4d3e" strokeWidth="1.3" />
+          <path d="M30 46 V43 M30 46 L32.5 47.5" stroke="#2c2520" strokeWidth="1.3" strokeLinecap="round" />
+          {/* base arch */}
+          <path d="M25 62 V55 A5 5 0 0 1 35 55 V62 Z" fill="#52463a" />
+        </svg>
+      )
+    case 'corn':
+      return (
+        <svg viewBox="0 0 64 64" className="stk-svg" aria-hidden="true">
+          <circle cx="32" cy="32" r="27" fill="#1b2618" stroke="#f4f6f9" strokeWidth="2.5" />
+          {/* cob */}
+          <ellipse cx="32" cy="29" rx="9" ry="15" fill="#f5c542" />
+          <path d="M26 20 H38 M24 25 H40 M24 30 H40 M25 35 H39 M29 15 V42 M35 15 V42" stroke="#d4961a" strokeWidth="1.2" opacity=".7" />
+          {/* husks */}
+          <path d="M32 49 C20 46 15 36 18 25 C22 33 25 39 32 43 Z" fill="#3da35d" />
+          <path d="M32 49 C44 46 49 36 46 25 C42 33 39 39 32 43 Z" fill="#2e854b" />
+        </svg>
+      )
+    case 'trophy':
+      return (
+        <svg viewBox="0 0 64 64" className="stk-svg" aria-hidden="true">
+          <circle cx="32" cy="32" r="27" fill="#241c12" stroke="#f4f6f9" strokeWidth="2.5" />
+          {/* handles */}
+          <path d="M21 20 H15 C15 28 18 32 23 33 M43 20 H49 C49 28 46 32 41 33" fill="none" stroke="#f5c542" strokeWidth="3" strokeLinecap="round" />
+          {/* cup */}
+          <path d="M20 16 H44 V26 C44 34 39 39 32 39 C25 39 20 34 20 26 Z" fill="#f5c542" />
+          <path d="M24 19 H29 V28 C29 31 27 33 24 34 Z" fill="#fff0b5" opacity=".45" />
+          {/* stem & base */}
+          <rect x="29.5" y="38" width="5" height="7" fill="#d99f1e" />
+          <rect x="22" y="45" width="20" height="5" rx="2" fill="#c78a14" />
+        </svg>
+      )
+    case 'megaphone':
+      return (
+        <svg viewBox="0 0 72 58" className="stk-svg" aria-hidden="true">
+          <rect x="4" y="4" width="64" height="50" rx="12" fill="#241820" stroke="#f4f6f9" strokeWidth="2.5" />
+          {/* handle */}
+          <path d="M22 33 L20 44 H26 L28 34 Z" fill="#cfd8e3" />
+          {/* cone */}
+          <polygon points="16,25 50,14 50,40 16,32" fill="#e85a3a" />
+          <ellipse cx="50" cy="27" rx="4.5" ry="13" fill="#ff9f5a" stroke="#fff3e0" strokeWidth="1.5" />
+          {/* sound lines */}
+          <path d="M57 21 L62 18 M58 27 H63 M57 33 L62 36" stroke="#f5c542" strokeWidth="2.2" strokeLinecap="round" />
+        </svg>
+      )
+    case 'maple-leaf':
+      return (
+        <svg viewBox="0 0 64 64" className="stk-svg" aria-hidden="true">
+          <circle cx="32" cy="32" r="27" fill="#291812" stroke="#f4f6f9" strokeWidth="2.5" />
+          <path d="M32 13 L36 23 L45 19 L42 29 L50 32 L41 38 L43 43 L34 41 V51 H30 V41 L21 43 L23 38 L14 32 L22 29 L19 19 L28 23 Z" fill="#e8642c" />
+          <path d="M32 20 V44 M32 33 L23 29 M32 33 L41 29" stroke="#ffd27d" strokeWidth="1.5" strokeLinecap="round" opacity=".8" />
+        </svg>
+      )
   }
 }
 
@@ -548,7 +632,8 @@ export default function CityBackdrop({
   color: string
   altColor?: string
 }) {
-  const theme = getCityTheme(teamAbbr, teamName)
+  const { league } = useLeague()
+  const theme = getCityTheme(teamAbbr, teamName, league)
   if (!theme) return null
   const glowAlt = altColor ?? color
 

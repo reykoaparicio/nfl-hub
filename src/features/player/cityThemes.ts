@@ -1,3 +1,6 @@
+import type { LeagueId } from '../../lib/league'
+import { getCfbCityTheme } from './cfbCityThemes'
+
 export type StickerKind =
   | 'golden-gate'
   | 'cable-car'
@@ -48,6 +51,12 @@ export type StickerKind =
   | 'checkered-flag'
   | 'capitol'
   | 'cherry-blossom'
+  | 'stadium'
+  | 'bell-tower'
+  | 'corn'
+  | 'trophy'
+  | 'megaphone'
+  | 'maple-leaf'
 
 export interface StickerSpec {
   kind: StickerKind
@@ -494,7 +503,10 @@ const NAME_MATCH: [string, string][] = [
   ['commanders', 'WAS'], ['washington', 'WAS'],
 ]
 
-export function getCityTheme(abbr?: string, teamName?: string): CityTheme | null {
+export function getCityTheme(abbr?: string, teamName?: string, league: LeagueId = 'nfl'): CityTheme | null {
+  if (league === 'cfb') {
+    return getCfbCityTheme(abbr, teamName)
+  }
   if (abbr) {
     const key = ALIASES[abbr.toUpperCase()] ?? abbr.toUpperCase()
     if (THEMES[key]) return THEMES[key]
