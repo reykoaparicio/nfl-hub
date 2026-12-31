@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import type { PollRanking, StandingRow } from '../../api'
 import QueryState from '../../components/QueryState'
@@ -41,6 +41,8 @@ const sortByWins = (rows: StandingRow[]) =>
 
 function PollTable({ poll, highlight, isCfpPoll }: { poll: PollRanking; highlight: string[]; isCfpPoll: boolean }) {
   const hl = new Set(highlight)
+  const hasPts = poll.ranks.some((r) => r.points > 0)
+  const colSpan = hasPts ? 5 : 4
   return (
     <div className="card cfb-poll-card">
       <div className="cfb-poll-head">
@@ -50,14 +52,14 @@ function PollTable({ poll, highlight, isCfpPoll }: { poll: PollRanking; highligh
         </div>
         {isCfpPoll && <span className="cfb-cut-note">Gold bar = Top 12 CFP Playoff Zone</span>}
       </div>
-      <div className="table-wrap">
+      <div className="scroll">
         <table className="standings cfb-poll-table">
           <thead>
             <tr>
-              <th>RK</th>
-              <th>Team</th>
+              <th className="cfb-rk-col">RK</th>
+              <th className="l">Team</th>
               <th>REC</th>
-              {poll.ranks.some((r) => r.points > 0) && <th>PTS</th>}
+              {hasPts && <th>PTS</th>}
               <th>TREND</th>
             </tr>
           </thead>
@@ -66,38 +68,44 @@ function PollTable({ poll, highlight, isCfpPoll }: { poll: PollRanking; highligh
               const delta = r.previous != null ? r.previous - r.rank : null
               const inPlayoff = isCfpPoll && r.rank <= 12
               return (
-                <tr
-                  key={`${r.rank}-${r.team.id}`}
-                  className={`${hl.has(r.team.id) ? 'hl' : ''} ${inPlayoff ? 'in' : ''} ${isCfpPoll && r.rank === 12 ? 'cut' : ''}`}
-                >
-                  <td className="num">
-                    <span className={`seed-tag ${r.rank <= 4 ? 'seed-top' : r.rank <= 12 ? 'seed-div' : 'seed-out'}`}>
-                      #{r.rank}
-                    </span>
-                  </td>
-                  <td className="team">
-                    <Link to={`/team/${r.team.id}`}>
-                      {r.team.logo && <img src={r.team.logo} alt="" width={22} height={22} />}
-                      <b>{r.team.name}</b>
-                      {r.firstPlaceVotes > 0 && <small className="cfb-fpv">({r.firstPlaceVotes})</small>}
-                    </Link>
-                  </td>
-                  <td className="num"><b>{r.record}</b></td>
-                  {poll.ranks.some((x) => x.points > 0) && (
-                    <td className="num">{r.points > 0 ? r.points.toLocaleString() : '—'}</td>
-                  )}
-                  <td className="num">
-                    {delta != null && delta > 0 ? (
-                      <span className="ldr-delta delta-up">▲{delta}</span>
-                    ) : delta != null && delta < 0 ? (
-                      <span className="ldr-delta delta-dn">▼{Math.abs(delta)}</span>
-                    ) : r.previous == null ? (
-                      <span className="ldr-delta delta-up">NEW</span>
-                    ) : (
-                      <span className="ldr-delta delta-flat">—</span>
+                <Fragment key={`${r.rank}-${r.team.id}`}>
+                  <tr className={`${hl.has(r.team.id) ? 'hl' : ''} ${inPlayoff ? 'cfb-in' : ''}`}>
+                    <td className="num cfb-rk-col">
+                      <span className={`seed-tag ${r.rank <= 4 ? 'seed-top' : r.rank <= 12 ? 'seed-div' : 'seed-out'}`}>
+                        #{r.rank}
+                      </span>
+                    </td>
+                    <td className="l cfb-team-cell">
+                      <Link to={`/team/${r.team.id}`} className="cfb-team-link">
+                        <span className="cfb-logo-box">
+                          {r.team.logo && <img src={r.team.logo} alt="" width={24} height={24} />}
+                        </span>
+                        <b>{r.team.name}</b>
+                        {r.firstPlaceVotes > 0 && <small className="cfb-fpv">({r.firstPlaceVotes})</small>}
+                      </Link>
+                    </td>
+                    <td className="num"><b>{r.record}</b></td>
+                    {hasPts && (
+                      <td className="num">{r.points > 0 ? r.points.toLocaleString() : '—'}</td>
                     )}
-                  </td>
-                </tr>
+                    <td className="num">
+                      {delta != null && delta > 0 ? (
+                        <span className="ldr-delta delta-up">▲{delta}</span>
+                      ) : delta != null && delta < 0 ? (
+                        <span className="ldr-delta delta-dn">▼{Math.abs(delta)}</span>
+                      ) : r.previous == null ? (
+                        <span className="ldr-delta delta-up">NEW</span>
+                      ) : (
+                        <span className="ldr-delta delta-flat">—</span>
+                      )}
+                    </td>
+                  </tr>
+                  {isCfpPoll && r.rank === 12 && (
+                    <tr className="cutoff-row cfb-cutoff-row" aria-label="CFP Playoff cutoff">
+                      <td colSpan={colSpan}><span>12-Team CFP Playoff Cutoff</span></td>
+                    </tr>
+                  )}
+                </Fragment>
               )
             })}
           </tbody>

@@ -2210,7 +2210,36 @@
 }
 .cfb-poll-head h3 { margin: 2px 0 0; font-size: 1.05rem; }
 .cfb-cut-note { font-size: .72rem; color: var(--accent); font-weight: 700; }
-.cfb-fpv { color: var(--mute); font-size: .74rem; margin-left: 4px; }
+.cfb-poll-table .cfb-rk-col { width: 54px; text-align: center; padding-left: 12px; }
+.cfb-poll-table tr.cfb-in td:first-child { box-shadow: inset 3px 0 var(--accent); }
+.cfb-poll-table td.cfb-team-cell { text-align: left; padding: 8px 12px; vertical-align: middle; }
+.cfb-team-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  color: var(--text);
+  transition: color .14s;
+}
+.cfb-team-link:hover { color: var(--accent); }
+.cfb-logo-box {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+.cfb-logo-box img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  display: block;
+}
+.cfb-cutoff-row td {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.cfb-fpv { color: var(--mute); font-size: .74rem; margin-left: 2px; font-weight: 500; }
 .cfb-byes { display: flex; flex-wrap: wrap; gap: 6px; }
 .cfp-rounds {
   display: grid;
@@ -2245,6 +2274,7 @@
   display: flex; align-items: center; gap: 8px; padding: 6px 4px;
   font-size: .82rem; border-radius: 6px; transition: background .12s;
 }
+.cfb-mini-link img { width: 20px; height: 20px; object-fit: contain; flex: none; display: block; }
 .cfb-mini-link:hover { background: #ffffff08; }
 .cfb-mini-link b { flex: 1; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cfb-mini-link small { color: var(--mute); font-size: .75rem; }

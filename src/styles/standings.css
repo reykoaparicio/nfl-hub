@@ -11,6 +11,7 @@ tr:last-child td { border: 0; }
 th:first-child, td:first-child, .l { text-align: left; }
 .standings th.l, .standings td.team { padding-left: 12px; }
 .team { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.team img { width: 22px; height: 22px; object-fit: contain; flex: none; }
 td.in { box-shadow: inset 3px 0 var(--accent); }
 td.hunt { box-shadow: inset 3px 0 #f5c542; }
 .clinch-badge {
@@ -74,7 +75,11 @@ td.hunt { box-shadow: inset 3px 0 #f5c542; }
   cursor: help;
 }
 .seed-top { background: var(--accent); color: #062116; }
-.seed-div { background: #123d2b; color: var(--accent); border: 1px solid #2ee59d55; }
+.seed-div {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+}
 .seed-wc { background: #152b3f; color: #7cc4ff; border: 1px solid #5ab0ff55; }
 .seed-out { background: #20242c; color: var(--mute); }
 
