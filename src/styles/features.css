@@ -1606,6 +1606,8 @@
   transition: border-color .15s;
 }
 .mvp-row:hover { border-color: #3a414f; }
+.mvp-fr-badges { display: inline-flex; align-items: center; gap: 6px; }
+.mvp-rank-col { display: grid; justify-items: center; gap: 3px; min-width: 28px; flex: none; }
 .mvp-rank { width: 24px; text-align: center; font-size: .8rem; font-weight: 900; color: var(--mute); flex: none; }
 .mvp-row-who {
   display: flex;

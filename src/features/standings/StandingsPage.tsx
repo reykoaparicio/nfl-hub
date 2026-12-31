@@ -90,14 +90,12 @@ function PollTable({ poll, highlight, isCfpPoll }: { poll: PollRanking; highligh
                     )}
                     <td className="num">
                       {delta != null && delta > 0 ? (
-                        <span className="ldr-delta delta-up">▲{delta}</span>
+                        <span className="ldr-delta delta-up" title={`Moved up ${delta} spot${delta === 1 ? '' : 's'} (from #${r.previous})`}>▲{delta}</span>
                       ) : delta != null && delta < 0 ? (
-                        <span className="ldr-delta delta-dn">▼{Math.abs(delta)}</span>
+                        <span className="ldr-delta delta-dn" title={`Dropped ${Math.abs(delta)} spot${Math.abs(delta) === 1 ? '' : 's'} (from #${r.previous})`}>▼{Math.abs(delta)}</span>
                       ) : r.previous == null ? (
-                        <span className="ldr-delta delta-up">NEW</span>
-                      ) : (
-                        <span className="ldr-delta delta-flat">—</span>
-                      )}
+                        <span className="ldr-delta delta-up" title="Newly ranked this week">NEW</span>
+                      ) : null}
                     </td>
                   </tr>
                   {isCfpPoll && r.rank === 12 && (

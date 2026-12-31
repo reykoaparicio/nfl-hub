@@ -4,6 +4,7 @@ import type { LeaderCategory, LeaderEntry } from '../../api'
 import type { TeamInfo } from '../../hooks/useTeamDirectory'
 import { readableColor } from '../../lib/color'
 import { useLeague } from '../../lib/league'
+import { syncRankSnapshot } from '../../lib/rankHistory'
 import Avatar from '../game/Avatar'
 
 interface Candidate {
@@ -243,14 +244,19 @@ export default function MvpRace({
   dir: Map<string, TeamInfo>
   onCompare: (idA: string, idB: string, title?: string) => void
 }) {
-  const { isCfb } = useLeague()
+  const { league, isCfb } = useLeague()
   const [cfbMode, setCfbMode] = useState<'heisman' | 'index'>('heisman')
   const liveRace = useMemo(() => computeMvpRace(categories, dir), [categories, dir])
   const heismanRace = useMemo(() => buildHeismanCandidates(dir), [dir])
+  const liveDeltas = useMemo(
+    () => syncRankSnapshot(`${league}:mvp-race`, liveRace.map((c) => c.player.id)),
+    [league, liveRace],
+  )
 
   const showHeismanOfficial = isCfb && cfbMode === 'heisman'
   const race = showHeismanOfficial ? heismanRace : liveRace
   if (race.length === 0) return null
+  const activeDeltas = showHeismanOfficial ? null : liveDeltas
 
   const awardName = showHeismanOfficial
     ? '2026 Heisman Trophy'
@@ -330,13 +336,23 @@ export default function MvpRace({
             <img src={leader.player.team.logo} alt="" className="mvp-wm" aria-hidden="true" />
           )}
           <div className="mvp-fr-top">
-            <span className="mvp-fr-pill" style={{ background: leadColor, color: '#07140e' }}>
-              {showHeismanOfficial
-                ? '🏆 2026 HEISMAN WINNER'
-                : isCfb
-                  ? '#1 LIVE STAT INDEX'
-                  : '#1 FRONTRUNNER'}
-            </span>
+            <div className="mvp-fr-badges">
+              <span className="mvp-fr-pill" style={{ background: leadColor, color: '#07140e' }}>
+                {showHeismanOfficial
+                  ? '🏆 2026 HEISMAN WINNER'
+                  : isCfb
+                    ? '#1 LIVE STAT INDEX'
+                    : '#1 FRONTRUNNER'}
+              </span>
+              {activeDeltas?.get(leader.player.id) && (() => {
+                const d = activeDeltas.get(leader.player.id)!
+                return (
+                  <span className={`ldr-delta delta-${d.tone} num`} title={d.tip}>
+                    {d.text}
+                  </span>
+                )
+              })()}
+            </div>
             {showHeismanOfficial && leader.voteLine ? (
               <span className="mvp-rec-pill num">{leader.voteLine}</span>
             ) : leadRow ? (
@@ -394,9 +410,17 @@ export default function MvpRace({
           {contenders.map((c, i) => {
             const col = readableColor(c.player.team.color)
             const row = c.teamInfo?.row
+            const delta = activeDeltas?.get(c.player.id)
             return (
               <div key={c.player.id} className="mvp-row">
-                <span className="mvp-rank num">#{i + 2}</span>
+                <div className="mvp-rank-col">
+                  <span className="mvp-rank num">#{i + 2}</span>
+                  {delta && (
+                    <span className={`ldr-delta delta-${delta.tone} num`} title={delta.tip}>
+                      {delta.text}
+                    </span>
+                  )}
+                </div>
                 <Link to={`/player/${c.player.id}`} className="mvp-row-who">
                   <Avatar name={c.player.name} jersey={c.player.jersey} headshot={c.player.headshot} teamColor={col} />
                   <div className="mvp-row-text">

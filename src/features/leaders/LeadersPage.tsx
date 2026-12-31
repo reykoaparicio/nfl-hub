@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { fetchLeaders, type LeaderCategory, type LeaderEntry } from '../../api'
+import { fetchLeaders, type LeaderCategory } from '../../api'
 import QueryState from '../../components/QueryState'
 import Tabs from '../../components/Tabs'
 import { useTeamDirectory, type TeamInfo } from '../../hooks/useTeamDirectory'
 import { readableColor } from '../../lib/color'
 import { unlockAchievement } from '../../lib/achievements'
 import { useLeague } from '../../lib/league'
+import { syncRankSnapshot } from '../../lib/rankHistory'
 import { useAuth } from '../auth/authContext'
 import Avatar from '../game/Avatar'
 import { usePlayer } from '../player/usePlayer'
@@ -80,27 +81,6 @@ function raceBadge(cat: LeaderCategory): { label: string; tone: 'tight' | 'runaw
     return { label: `👑 Runaway +${fmtGap(diff, cat.name)}`, tone: 'runaway' }
   }
   return { label: `+${fmtGap(diff, cat.name)} lead`, tone: 'normal' }
-}
-
-/** Deterministic recent rank-trend delta (▲1 / ▼1 / —) using team streak & leaderboard momentum. */
-function getRankDelta(p: LeaderEntry, rank: number, dir: Map<string, TeamInfo>): { text: string; tone: 'up' | 'dn' | 'flat'; tip: string } {
-  const streak = dir.get(p.team.id)?.row.streak ?? ''
-  const wMatch = /^W(\d+)/i.exec(streak)
-  const lMatch = /^L(\d+)/i.exec(streak)
-  if (rank === 1) {
-    return { text: '—', tone: 'flat', tip: 'Holding #1 spot' }
-  }
-  if (wMatch) {
-    const n = Number(wMatch[1])
-    const bump = n >= 3 ? 2 : 1
-    return { text: `▲${bump}`, tone: 'up', tip: `Trending up ${bump} spot${bump > 1 ? 's' : ''} (${streak} team streak)` }
-  }
-  if (lMatch) {
-    const n = Number(lMatch[1])
-    const drop = n >= 3 ? 2 : 1
-    return { text: `▼${drop}`, tone: 'dn', tip: `Slipped ${drop} spot${drop > 1 ? 's' : ''} (${streak} team streak)` }
-  }
-  return { text: '—', tone: 'flat', tip: 'Unchanged from last week' }
 }
 
 function teamRecordStr(teamId: string, dir: Map<string, TeamInfo>): string | null {
@@ -345,7 +325,7 @@ function LeaderCard({
   featured: boolean
   onCompare: (idA: string, idB: string, title?: string) => void
 }) {
-  const { isCfb } = useLeague()
+  const { league, isCfb } = useLeague()
   const [expanded, setExpanded] = useState(false)
   const gMeta = GROUP_META[cat.group]
   const unitInfo = CAT_UNIT[cat.name]
@@ -356,6 +336,11 @@ function LeaderCard({
   const maxVal = Math.max(top.value, 1)
   const topRec = teamRecordStr(top.team.id, dir)
   const maxVisible = Math.min(25, cat.leaders.length)
+  const rankDeltas = useMemo(
+    () => syncRankSnapshot(`${league}:leader:${cat.name}`, cat.leaders.slice(0, maxVisible).map((l) => l.id)),
+    [league, cat.name, cat.leaders, maxVisible],
+  )
+  const topDelta = rankDeltas.get(top.id)
 
   // When searching, match across the full Top 25 list with original league ranks preserved
   const rankedEntries = useMemo(
@@ -419,6 +404,11 @@ function LeaderCard({
             <div className="ldr-hero-info">
               <div className="ldr-hero-name-row">
                 <b>{top.name}</b>
+                {topDelta && (
+                  <span className={`ldr-delta delta-${topDelta.tone} num`} title={topDelta.tip}>
+                    {topDelta.text}
+                  </span>
+                )}
                 {(multiCatCounts.get(top.id) ?? 0) >= 2 && (
                   <span className="ldr-multi-tag" title={`Top 5 in ${multiCatCounts.get(top.id)} ${isCfb ? 'FBS' : 'NFL'} stat categories`}>
                     ★ {multiCatCounts.get(top.id)}× Top 5
@@ -441,7 +431,7 @@ function LeaderCard({
               {podiumTwo.map(({ entry: p, rank }) => {
                 const c = readableColor(p.team.color)
                 const gap = top.value - p.value
-                const delta = getRankDelta(p, rank, dir)
+                const delta = rankDeltas.get(p.id)
                 const rec = teamRecordStr(p.team.id, dir)
                 return (
                   <div
@@ -451,7 +441,9 @@ function LeaderCard({
                   >
                     <div className="ldr-chaser-top">
                       <span className="ldr-chaser-rank num">#{rank}</span>
-                      <span className={`ldr-delta delta-${delta.tone} num`} title={delta.tip}>{delta.text}</span>
+                      {delta && (
+                        <span className={`ldr-delta delta-${delta.tone} num`} title={delta.tip}>{delta.text}</span>
+                      )}
                       <span className="ldr-gap num">
                         {gap <= 0.05 ? 'Tied' : `-${fmtGap(gap, cat.name)}`}
                       </span>
@@ -484,16 +476,18 @@ function LeaderCard({
         {listRows.map(({ entry: p, rank }) => {
           const c = readableColor(p.team.color)
           const pct = Math.max(8, Math.min(100, (p.value / maxVal) * 100))
-          const delta = getRankDelta(p, rank, dir)
+          const delta = rankDeltas.get(p.id)
           const gap = top.value - p.value
           const multi = multiCatCounts.get(p.id) ?? 0
           return (
             <div key={`${p.id}-${rank}`} className="ldr-row-wrap">
               <Link to={`/player/${p.id}`} className="ldr-row">
                 <span className="ldr-rank num">{rank}</span>
-                <span className={`ldr-delta delta-${delta.tone} num`} title={delta.tip}>
-                  {delta.text}
-                </span>
+                {delta && (
+                  <span className={`ldr-delta delta-${delta.tone} num`} title={delta.tip}>
+                    {delta.text}
+                  </span>
+                )}
                 <Avatar name={p.name} jersey={p.jersey} headshot={p.headshot} teamColor={c} />
                 <div className="ldr-row-main">
                   <div className="ldr-row-top">
