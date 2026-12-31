@@ -7,7 +7,7 @@ import { readableColor } from '../../lib/color'
 import { useLeague } from '../../lib/league'
 import { useAuth } from '../auth/authContext'
 import Avatar from '../game/Avatar'
-import { CFB_HISTORIC_PLAYERS, CFB_TRANSFER_LEGENDS } from './cfbData'
+import { CFB_ACTIVE_TRANSFER_NAMES, CFB_HISTORIC_PLAYERS, CFB_TRANSFER_LEGENDS } from './cfbData'
 import DifficultySelector, { type DifficultyOption } from './DifficultySelector'
 import {
   copyShareText,
@@ -96,13 +96,10 @@ const CAREER_DIFF_OPTIONS: DifficultyOption[] = [
 ]
 
 const ICONIC_CFB_NAMES = new Set([
-  'Joe Burrow', 'Jalen Hurts', 'Caleb Williams', 'Jayden Daniels', 'Cam Newton', 'Russell Wilson',
-  'Baker Mayfield', 'Kyler Murray', 'Bo Nix', 'Michael Penix Jr.', 'Dillon Gabriel', 'Justin Fields',
-  'Cam Ward', 'Quinn Ewers', 'Will Howard', 'Riley Leonard', 'Carson Beck', 'Jaxson Dart',
-  'Spencer Rattler', 'Hendon Hooker', 'Jahmyr Gibbs', 'Quinshon Judkins', 'Kenneth Walker III',
-  'Alvin Kamara', 'Jordan Addison', 'Jameson Williams', 'Keon Coleman', 'AD Mitchell',
-  'Isaiah Bond', 'Caleb Downs', 'Zachariah Branch', 'Trevor Etienne', 'Nico Iamaleava',
-  'Dante Moore', 'Fernando Mendoza', 'John Mateer', 'Julian Sayin',
+  // Current 2026 college football transfer stars (heavily prioritized!)
+  ...CFB_ACTIVE_TRANSFER_NAMES,
+  // Plus a small handful of all-time iconic Heisman transfers
+  'Joe Burrow', 'Cam Newton', 'Jayden Daniels', 'Caleb Williams', 'Jalen Hurts', 'Baker Mayfield',
 ])
 
 const CFB_CAREER_DIFF_OPTIONS: DifficultyOption[] = [
@@ -112,7 +109,7 @@ const CFB_CAREER_DIFF_OPTIONS: DifficultyOption[] = [
     sub: 'Freshman Tier',
     headline: 'Stops + 2',
     bullets: [
-      'Iconic Heisman & transfer portal stars',
+      '2026 active college portal stars (+ Heisman greats)',
       'Starts with School #1 — misses reveal next',
       'Position visible · Extra cushion tries',
     ],
@@ -123,7 +120,7 @@ const CFB_CAREER_DIFF_OPTIONS: DifficultyOption[] = [
     sub: 'All-Conf Tier',
     headline: 'Stops + 1',
     bullets: [
-      'Power-conference transfer portal stars',
+      'Current 2026 Power-4 transfer portal stars',
       'Starts with School #1 — misses reveal next',
       'Position unlocks after 1st miss',
     ],
@@ -134,7 +131,7 @@ const CFB_CAREER_DIFF_OPTIONS: DifficultyOption[] = [
     sub: 'Heisman Tier',
     headline: '1 Per Stop',
     bullets: [
-      'Deep multi-school portal journeymen',
+      '3-school portal journeymen & deep CFB transfers',
       'Starts with School #1 — misses reveal next',
       'Position hidden until 2nd miss',
     ],
@@ -145,16 +142,31 @@ function poolForDifficulty(diff: Difficulty, isCfb: boolean): GridLegend[] {
   const source = isCfb ? CFB_TRANSFER_LEGENDS : GRID_LEGENDS
   const iconic = isCfb ? ICONIC_CFB_NAMES : ICONIC_NAMES
   const valid = source.filter((p) => p.teams.length >= 2)
+  if (isCfb) {
+    const activeNow = valid.filter((p) => CFB_ACTIVE_TRANSFER_NAMES.has(p.name))
+    if (diff === 'easy') {
+      // Mostly current 2026 CFB headliners + 6 iconic Heisman transfers
+      const hits = valid.filter((p) => iconic.has(p.name))
+      return hits.length >= 8 ? hits : activeNow
+    }
+    if (diff === 'medium') {
+      // Current 2026 active CFB transfers only!
+      return activeNow.length >= 12 ? activeNow : valid
+    }
+    // Hard CFB: 3-school active CFB portal journeymen first + 3-school CFB transfers
+    const activeDeep = activeNow.filter((p) => p.teams.length >= 3)
+    const allDeep = valid.filter((p) => p.teams.length >= 3)
+    return activeDeep.length >= 6 ? [...activeDeep, ...activeNow.filter((p) => p.teams.length === 2).slice(0, 10)] : allDeep
+  }
   if (diff === 'easy') {
     const hits = valid.filter((p) => iconic.has(p.name))
     return hits.length >= 8 ? hits : valid
   }
   if (diff === 'hard') {
-    const minStops = isCfb ? 2 : 4
-    const hits = valid.filter((p) => p.teams.length >= minStops && !iconic.has(p.name))
-    return hits.length >= 8 ? hits : valid.filter((p) => p.teams.length >= (isCfb ? 3 : 4))
+    const hits = valid.filter((p) => p.teams.length >= 4 && !iconic.has(p.name))
+    return hits.length >= 8 ? hits : valid.filter((p) => p.teams.length >= 4)
   }
-  const hits = valid.filter((p) => p.teams.length >= (isCfb ? 2 : 3))
+  const hits = valid.filter((p) => p.teams.length >= 3)
   return hits.length >= 12 ? hits : valid
 }
 
@@ -540,7 +552,7 @@ export default function CareerPathGame() {
               onChange={(e) => setQ(e.target.value)}
               placeholder={
                 isCfb
-                  ? 'Type any CFB player name (e.g. Joe Burrow, Caleb Williams, Jalen Hurts)…'
+                  ? 'Type any CFB player name (e.g. Darian Mensah, Sam Leavitt, Dante Moore, Cam Coleman)…'
                   : 'Type any NFL player name (e.g. Randy Moss, AJ Brown, Baker Mayfield)…'
               }
               aria-label={`Guess the ${isCfb ? 'CFB' : 'NFL'} player`}

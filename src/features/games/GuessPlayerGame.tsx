@@ -8,6 +8,7 @@ import { useLeague } from '../../lib/league'
 import { useAuth } from '../auth/authContext'
 import { readableColor } from '../../lib/color'
 import Avatar from '../game/Avatar'
+import { CFB_ACTIVE_GUESS_STARS, CFB_POWERHOUSE_IDS } from './cfbData'
 import {
   DIFFICULTY_LABEL,
   copyShareText,
@@ -43,7 +44,40 @@ const GUESS_DIFF_OPTIONS: DifficultyOption[] = [
   },
 ]
 
+const CFB_GUESS_DIFF_OPTIONS: DifficultyOption[] = [
+  {
+    id: 'easy',
+    label: 'Easy',
+    sub: 'Freshman Tier',
+    headline: '8 Tries',
+    bullets: ['Top 2026 Power-4 & Heisman stars', 'Photo hint unlocked early', 'Hometown hint unlocked early'],
+  },
+  {
+    id: 'medium',
+    label: 'Medium',
+    sub: 'All-Conf Tier',
+    headline: '6 Tries',
+    bullets: ['Current 2026 Power-4 stars & FBS leaders', 'Photo silhouette available', 'Hometown hint after 3 tries'],
+  },
+  {
+    id: 'hard',
+    label: 'Hard',
+    sub: 'Heisman Tier',
+    headline: '4 Tries',
+    bullets: ['Full FBS offense + defense pool', 'No photo silhouette hint', 'Pure clue-tile deduction'],
+  },
+]
+
 const maxGuessesForDiff = (d: Difficulty) => (d === 'easy' ? 8 : d === 'hard' ? 4 : 6)
+
+function classRank(exp?: string): { num?: number; short: string } {
+  const s = (exp ?? '').toLowerCase()
+  if (s.includes('freshman') || s === 'fr') return { num: 1, short: 'FR' }
+  if (s.includes('sophomore') || s === 'so') return { num: 2, short: 'SO' }
+  if (s.includes('junior') || s === 'jr') return { num: 3, short: 'JR' }
+  if (s.includes('senior') || s.includes('grad') || s === 'sr') return { num: 4, short: 'SR' }
+  return { num: undefined, short: '—' }
+}
 
 type Match = 'hit' | 'close' | 'miss'
 
@@ -106,20 +140,70 @@ export default function GuessPlayerGame() {
     staleTime: 300_000,
   })
 
-  // Full deduplicated leader pool (used for autocomplete suggestions on all difficulties)
+  // Full deduplicated pool (used for autocomplete suggestions on all difficulties)
   const fullPool = useMemo<LeaderEntry[]>(() => {
     const seen = new Map<string, LeaderEntry>()
+    if (isCfb) {
+      for (const s of CFB_ACTIVE_GUESS_STARS) {
+        const t = dir.get(s.teamId)?.team
+        seen.set(s.id, {
+          id: s.id,
+          name: s.name,
+          jersey: '',
+          position: s.position,
+          headshot: s.headshot,
+          displayValue: '',
+          value: 0,
+          team: t ?? { id: s.teamId, abbr: s.teamAbbr, name: s.teamAbbr, logo: '', color: '#555' },
+        })
+      }
+    }
     for (const cat of leadersQ.data ?? []) {
       for (const l of cat.leaders) {
         if (l.id && l.name && !seen.has(l.id)) seen.set(l.id, l)
       }
     }
     return [...seen.values()].sort((a, b) => a.id.localeCompare(b.id))
-  }, [leadersQ.data])
+  }, [leadersQ.data, isCfb, dir])
 
   // Target pool filtered by difficulty (prefer players with official headshots for photo silhouette & reveal)
   const pool = useMemo<LeaderEntry[]>(() => {
     const cats = leadersQ.data ?? []
+    if (isCfb) {
+      const starEntries = CFB_ACTIVE_GUESS_STARS.map<LeaderEntry>((s) => {
+        const t = dir.get(s.teamId)?.team
+        return {
+          id: s.id,
+          name: s.name,
+          jersey: '',
+          position: s.position,
+          headshot: s.headshot,
+          displayValue: '',
+          value: 0,
+          team: t ?? { id: s.teamId, abbr: s.teamAbbr, name: s.teamAbbr, logo: '', color: '#555' },
+        }
+      })
+      if (activeDiff === 'easy') {
+        // Easy CFB: recognizable current 2026 Power-4 & Heisman offensive stars
+        return starEntries.filter((_, i) => !CFB_ACTIVE_GUESS_STARS[i].isDefense)
+      }
+      if (activeDiff === 'medium') {
+        // Medium CFB: all 50 verified 2026 Power-4 stars + Powerhouse FBS leaders
+        const seen = new Map<string, LeaderEntry>(starEntries.map((e) => [e.id, e]))
+        for (const cat of cats) {
+          for (const l of cat.leaders.slice(0, 12)) {
+            if (l.id && l.headshot && CFB_POWERHOUSE_IDS.has(l.team.id) && !seen.has(l.id)) {
+              seen.set(l.id, l)
+            }
+          }
+        }
+        return [...seen.values()].sort((a, b) => a.id.localeCompare(b.id))
+      }
+      // Hard CFB: full 2026 active FBS leaders + Power-4 stars
+      const withPhoto = fullPool.filter((l) => Boolean(l.headshot))
+      return withPhoto.length >= 6 ? withPhoto : fullPool
+    }
+
     let raw: LeaderEntry[]
     if (activeDiff === 'easy') {
       const seen = new Map<string, LeaderEntry>()
@@ -136,7 +220,7 @@ export default function GuessPlayerGame() {
     }
     const withPhoto = raw.filter((l) => Boolean(l.headshot))
     return withPhoto.length >= 6 ? withPhoto : raw
-  }, [leadersQ.data, activeDiff, fullPool])
+  }, [leadersQ.data, activeDiff, fullPool, isCfb, dir])
 
   const targetEntry = useMemo(() => {
     if (pool.length === 0) return null
@@ -234,7 +318,9 @@ export default function GuessPlayerGame() {
           ? 'close'
           : 'miss'
 
-      const ageRes = numDiff(p.age, target.age, 2)
+      const ageRes = isCfb
+        ? numDiff(classRank(p.experience).num, classRank(target.experience).num, 1)
+        : numDiff(p.age, target.age, 2)
       const gNum = p.jersey ? Number(p.jersey) : undefined
       const tNum = target.jersey ? Number(target.jersey) : undefined
       const numRes = numDiff(gNum, tNum, 5)
@@ -288,10 +374,10 @@ export default function GuessPlayerGame() {
         title={isCfb ? 'Guess the CFB Player' : 'Guess the Player'}
         subtitle={
           isCfb
-            ? 'Crack the mystery college football star using school, conference, position, and jersey clues.'
+            ? 'Crack the mystery 2026 college football star using school, conference, position, class, and jersey clues.'
             : 'Crack the mystery NFL star using team, division, position, age, and jersey clues.'
         }
-        options={GUESS_DIFF_OPTIONS}
+        options={isCfb ? CFB_GUESS_DIFF_OPTIONS : GUESS_DIFF_OPTIONS}
         onSelect={startWithDifficulty}
       />
     )
@@ -344,7 +430,7 @@ export default function GuessPlayerGame() {
               )}
               {canCollegeHint && !showCollege && (
                 <button type="button" className="prof-outline-btn" onClick={() => setShowCollege(true)}>
-                  College hint
+                  {isCfb ? 'Hometown hint' : 'College hint'}
                 </button>
               )}
               <button type="button" className="prof-outline-btn g-danger-btn" onClick={() => setGaveUp(true)}>Give up</button>
@@ -455,7 +541,9 @@ export default function GuessPlayerGame() {
             </div>
             <small className="gp-spot-sub">
               {maxGuesses - guesses.length} {maxGuesses - guesses.length === 1 ? 'guess' : 'guesses'} remaining
-              {showCollege && target.college ? <> · College: <b>{target.college}</b></> : null}
+              {showCollege && (isCfb ? target.born : target.college) ? (
+                <> · {isCfb ? 'Hometown' : 'College'}: <b>{isCfb ? target.born : target.college}</b></>
+              ) : null}
             </small>
           </div>
         )}
@@ -480,7 +568,7 @@ export default function GuessPlayerGame() {
                     onClick={() => { void submitGuess(s.id) }}
                   >
                     {s.headshot ? (
-                      <img src={s.headshot} alt="" width={28} height={28} className="hit-img cmp-hit-img" />
+                      <img src={s.headshot} alt="" width={28} height={28} className="hit-img cmp-hit-img" referrerPolicy="no-referrer" />
                     ) : (
                       <span className="noimg" />
                     )}
@@ -500,13 +588,13 @@ export default function GuessPlayerGame() {
           <span>{isCfb ? 'School' : 'Team'}</span>
           <span>{isCfb ? 'Conf' : 'Division'}</span>
           <span>Pos</span>
-          <span>Age</span>
+          <span>{isCfb ? 'Class' : 'Age'}</span>
           <span>#</span>
         </div>
 
         {guesses.length === 0 ? (
           <p className="gp-empty">
-            Guess any current {isCfb ? 'CFB' : 'NFL'} star above. 🟩 = exact match · 🟨 = close (same conf, side of ball, ±2 age, ±5 jersey) · ↑/↓ = target is higher or lower.
+            Guess any current {isCfb ? '2026 CFB' : 'NFL'} star above. 🟩 = exact match · 🟨 = close ({isCfb ? 'same conf, side of ball, ±1 class, ±5 jersey' : 'same conf, side of ball, ±2 age, ±5 jersey'}) · ↑/↓ = target is higher or lower.
           </p>
         ) : (
           guesses.map((g) => (
@@ -531,7 +619,9 @@ export default function GuessPlayerGame() {
                 <span>{g.profile.position || '—'}</span>
               </div>
               <div className={`gp-tile ${g.ageMatch}`}>
-                <span className="num">{g.profile.age ?? '—'} {g.ageArrow}</span>
+                <span className="num">
+                  {isCfb ? classRank(g.profile.experience).short : (g.profile.age ?? '—')} {g.ageArrow}
+                </span>
               </div>
               <div className={`gp-tile ${g.numMatch}`}>
                 <span className="num">{g.profile.jersey ? `#${g.profile.jersey}` : '—'} {g.numArrow}</span>
