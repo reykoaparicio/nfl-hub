@@ -14,6 +14,9 @@ import { unlockAchievement } from '../lib/achievements'
 import { useLeague, type LeagueId } from '../lib/league'
 import { useUserPrefs } from '../lib/userPrefs'
 import ErrorBoundary from './ErrorBoundary'
+import LegalModal, { type LegalDocId } from './LegalModal'
+
+const CURRENT_YEAR = new Date().getFullYear()
 
 const ROUTE_TITLES_NFL: Record<string, string> = {
   '/': 'Live Scores',
@@ -66,6 +69,7 @@ function ShortcutsModal({ onClose }: { onClose: () => void }) {
 export default function Layout() {
   const [searching, setSearching] = useState(false)
   const [showHelp, setShowHelp] = useState(false)
+  const [legalDoc, setLegalDoc] = useState<LegalDocId | null>(null)
   const [showTop, setShowTop] = useState(false)
   const location = useLocation()
   const navigate = useNavigate()
@@ -207,14 +211,28 @@ export default function Layout() {
         </ErrorBoundary>
       </main>
       <footer className="app-footer">
-        <span className="af-brand">{isCfb ? 'CFB' : 'NFL'}<span>Hub</span></span>
-        <span className="af-sep">·</span>
-        <span>Live {isCfb ? 'College Football' : 'NFL'} scores, rankings &amp; stats powered by ESPN public feeds</span>
-        <span className="af-right">
-          <button type="button" className="linklike" onClick={() => setShowHelp(true)}>
-            Shortcuts <kbd>?</kbd>
-          </button>
-        </span>
+        <div className="af-left">
+          <div className="af-copy">© Copyright {CURRENT_YEAR} {isCfb ? 'CFBHub' : 'NFLHub'}</div>
+          <div className="af-sub">
+            <button type="button" className="af-link" onClick={() => setShowHelp(true)}>
+              Shortcuts <kbd>?</kbd>
+            </button>
+          </div>
+        </div>
+        <div className="af-right">
+          <nav className="af-links" aria-label="Legal and policies">
+            <button type="button" className="af-link" onClick={() => setLegalDoc('terms')}>Terms of use</button>
+            <span className="af-dot" aria-hidden="true">•</span>
+            <button type="button" className="af-link" onClick={() => setLegalDoc('cookies')}>Cookie policy</button>
+            <span className="af-dot" aria-hidden="true">•</span>
+            <button type="button" className="af-link" onClick={() => setLegalDoc('privacy')}>Privacy policy</button>
+            <span className="af-dot" aria-hidden="true">•</span>
+            <button type="button" className="af-link" onClick={() => setLegalDoc('data')}>Data statement</button>
+          </nav>
+          <p className="af-notice">
+            The use of automatic services (robots, crawler, indexing etc.) as well as other methods for systematic or regular use is not permitted.
+          </p>
+        </div>
       </footer>
       {showTop && (
         <button
@@ -229,6 +247,7 @@ export default function Layout() {
       )}
       {searching && <SearchPalette onClose={() => setSearching(false)} />}
       {showHelp && <ShortcutsModal onClose={() => setShowHelp(false)} />}
+      {legalDoc && <LegalModal doc={legalDoc} onClose={() => setLegalDoc(null)} />}
       <AuthModal />
       <GameAlerts />
       <AchievementToasts />
