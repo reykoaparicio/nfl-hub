@@ -515,7 +515,7 @@ const RAW_CFB_BUILD: Record<BuildPosition, RawCfbBuild[]> = {
     ['Darius Taylor', 'RB', 'MINN', false, [91, 91, 90, 92, 92, 93, 92, 87]],
     ['Dylan Riley', 'RB', 'BOIS', false, [94, 93, 90, 92, 86, 92, 94, 85]],
     ['Nate Sheppard', 'RB', 'DUKE', false, [91, 90, 93, 91, 85, 92, 93, 86]],
-    ['Makhi Hughes', 'RB', 'UCF', false, [92, 92, 92, 92, 85, 93, 94, 86]],
+    ['Makhi Hughes', 'RB', 'HOU', false, [92, 92, 92, 92, 85, 93, 94, 86]],
   ],
   // DEF Traits: [Pass Rush, Speed & Range, Hit Power, Coverage, Football IQ, Game-Wrecker, Sure Tackling, Ball Hawk]
   DEF: [

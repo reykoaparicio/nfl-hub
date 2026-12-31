@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import type { GameLog, PlayerProfile } from '../../api'
 import { readableColor } from '../../lib/color'
 import { FANTASY_LABELS, fantasyFromLogRow, hasFantasyLog, useFantasyFormat } from '../../lib/fantasy'
+import { useLeague } from '../../lib/league'
 import GameLogTable from './GameLogTable'
 import TrendChart from './TrendChart'
 
@@ -11,6 +12,7 @@ function isTopTen(rank: string): boolean {
 }
 
 export default function OverviewTab({ p, log }: { p: PlayerProfile; log?: GameLog }) {
+  const { isCfb } = useLeague()
   const { format } = useFantasyFormat()
   const teamColor = readableColor(p.team?.color ?? '#555')
   const measurables = [p.height, p.weight].filter(Boolean).join(' / ')
@@ -30,9 +32,9 @@ export default function OverviewTab({ p, log }: { p: PlayerProfile; log?: GameLo
     ['Position', p.positionName || p.position],
     ['Height / Weight', measurables],
     ['Age', p.age != null ? `${p.age}` : ''],
-    ['Born', p.born],
-    ['College', p.college],
-    ['Experience', p.experience],
+    [isCfb ? 'Hometown' : 'Born', p.born],
+    ...(isCfb ? [] : [['College', p.college] as [string, string]]),
+    [isCfb ? 'Class' : 'Experience', p.experience],
     ['Draft', p.draft],
     ['Status', p.status],
   ]
@@ -54,7 +56,7 @@ export default function OverviewTab({ p, log }: { p: PlayerProfile; log?: GameLo
                   >
                     <b className="num">{s.value}</b>
                     <span>{s.label}</span>
-                    {s.rank && <small className={top ? 'rank-hot' : ''}>{s.rank} in NFL</small>}
+                    {s.rank && <small className={top ? 'rank-hot' : ''}>{s.rank} in {isCfb ? 'FBS' : 'NFL'}</small>}
                   </div>
                 )
               })}

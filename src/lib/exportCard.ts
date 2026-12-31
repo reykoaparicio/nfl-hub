@@ -37,6 +37,7 @@ function drawStampPill(ctx: CanvasRenderingContext2D, rightX: number, topY: numb
 }
 
 export interface CompareExportInput {
+  league?: 'nfl' | 'cfb'
   nameA: string
   subA: string
   colorA: string
@@ -61,6 +62,8 @@ export interface CompareExportInput {
 }
 
 export function exportComparePng(data: CompareExportInput) {
+  const isCfb = data.league === 'cfb'
+  const brandAccent = isCfb ? '#f5b335' : '#2ee59d'
   const W = 1200
   const H = Math.max(660, 290 + data.rows.length * 70)
   const canvas = document.createElement('canvas')
@@ -97,9 +100,10 @@ export function exportComparePng(data: CompareExportInput) {
   ctx.font = '800 22px Inter, system-ui, sans-serif'
   ctx.fillStyle = '#eef0f3'
   ctx.textAlign = 'left'
-  ctx.fillText('NFL', 60, 74)
-  const nflW = ctx.measureText('NFL').width
-  ctx.fillStyle = '#2ee59d'
+  const prefix = isCfb ? 'CFB' : 'NFL'
+  ctx.fillText(prefix, 60, 74)
+  const nflW = ctx.measureText(prefix).width
+  ctx.fillStyle = brandAccent
   ctx.fillText('Hub', 60 + nflW, 74)
 
   // Metadata stamp top-right (e.g. Week 16 · Dec 2026)
@@ -108,7 +112,7 @@ export function exportComparePng(data: CompareExportInput) {
   // Eyebrow + headline
   ctx.textAlign = 'center'
   ctx.font = '800 14px Inter, system-ui, sans-serif'
-  ctx.fillStyle = '#2ee59d'
+  ctx.fillStyle = brandAccent
   ctx.fillText(data.eyebrow.toUpperCase(), W / 2, 74)
 
   ctx.font = '800 34px Inter, system-ui, sans-serif'
@@ -203,7 +207,7 @@ export function exportComparePng(data: CompareExportInput) {
   }
 
   const slug = `${data.nameA}-vs-${data.nameB}`.toLowerCase().replace(/[^a-z0-9]+/g, '-')
-  triggerDownload(canvas, `nflhub-${slug}.png`)
+  triggerDownload(canvas, `${isCfb ? 'cfbhub' : 'nflhub'}-${slug}.png`)
 }
 
 export function exportBracketPng(

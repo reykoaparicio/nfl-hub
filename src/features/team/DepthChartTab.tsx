@@ -126,7 +126,9 @@ export default function DepthChartTab({ team, color }: { team: Team; color: stri
       <div className="lu-toolbar">
         <div>
           <span className="pv-eyebrow">OFFICIAL STARTING DEPTH CHART</span>
-          <p className="lu-sub">Projected {team.name} starters cross-checked with the live NFL injury report.</p>
+          <p className="lu-sub">
+            Projected {team.name} starters cross-checked with the live {league === 'cfb' ? 'FBS' : 'NFL'} injury report.
+          </p>
         </div>
         <div className="seg lu-seg" role="group" aria-label="Depth chart unit">
           <button type="button" className={unit === 'all' ? 'on' : ''} onClick={() => setUnit('all')}>All</button>

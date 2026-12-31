@@ -2,6 +2,7 @@ import type { GameDetail, Side } from '../../api'
 import QueryState from '../../components/QueryState'
 import { useStandingsQuery } from '../../hooks/useTeamDirectory'
 import { fmtRecord, parseRecord } from '../../lib/format'
+import { useLeague } from '../../lib/league'
 import StandingsTable from '../standings/StandingsTable'
 
 const after = (rec: string, won: boolean) => {
@@ -20,6 +21,7 @@ function WhatIf({ winner, loser }: { winner: Side; loser: Side }) {
 }
 
 export default function StandingsImpactTab({ d }: { d: GameDetail }) {
+  const { isCfb } = useLeague()
   const query = useStandingsQuery()
   const { away, home, state } = d.game
 
@@ -34,12 +36,21 @@ export default function StandingsImpactTab({ d }: { d: GameDetail }) {
         return (
           <>
             <div className="card">
-              <b>{sameDiv ? 'Division game' : sameConf ? 'Conference game' : 'Non-conference game'}</b>
+              <b>
+                {isCfb
+                  ? (sameDiv || sameConf ? 'Conference game' : 'Non-conference game')
+                  : (sameDiv ? 'Division game' : sameConf ? 'Conference game' : 'Non-conference game')}
+              </b>
               <p className="note">
-                {sameDiv
-                  ? 'Counts toward the division race and both teams’ conference record — the first tiebreakers.'
-                  : sameConf ? 'Counts toward both teams’ conference record, a key wild-card tiebreaker.'
-                  : 'Only affects overall record; no division or conference tiebreaker impact.'}
+                {isCfb
+                  ? (sameDiv || sameConf
+                      ? 'Counts toward both schools’ conference standings and title game race.'
+                      : 'Non-conference matchup — impacts overall record and College Football Playoff resume.')
+                  : sameDiv
+                    ? 'Counts toward the division race and both teams’ conference record — the first tiebreakers.'
+                    : sameConf
+                      ? 'Counts toward both teams’ conference record, a key wild-card tiebreaker.'
+                      : 'Only affects overall record; no division or conference tiebreaker impact.'}
               </p>
               {state === 'pre' && (
                 <div className="whatifs"><WhatIf winner={away} loser={home} /><WhatIf winner={home} loser={away} /></div>

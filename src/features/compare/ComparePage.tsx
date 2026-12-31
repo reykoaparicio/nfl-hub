@@ -912,6 +912,7 @@ const MODES: { id: CompareMode; label: string }[] = [
 ]
 
 export default function ComparePage() {
+  const { league } = useLeague()
   const { user } = useAuth()
   const [params, setParams] = useSearchParams()
   const mode: CompareMode = params.get('mode') === 'teams' ? 'teams' : 'players'
@@ -987,6 +988,7 @@ export default function ComparePage() {
             : `${winP.name} noses ahead`
 
     exportComparePng({
+      league,
       nameA: a.name,
       subA: [a.position, a.team?.abbr].filter(Boolean).join(' · '),
       colorA: readableColor(a.team?.color ?? '#2ee59d'),

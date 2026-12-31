@@ -240,7 +240,8 @@ export default function BuildPlayerGame() {
         remainingActive.map(async (p) => {
           try {
             const hits = await searchPlayers(p.name, league)
-            const exact = hits.find((h) => h.name.toLowerCase() === p.name.toLowerCase()) ?? hits[0]
+            const norm = (s: string) => s.toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g, '').replace(/[^a-z0-9]/g, '')
+            const exact = hits.find((h) => norm(h.name) === norm(p.name)) ?? hits.find((h) => Boolean(h.headshot)) ?? hits[0]
             if (exact?.headshot) next[p.name] = exact.headshot
             else needWiki.push({ name: p.name, pos: p.posLabel })
           } catch {

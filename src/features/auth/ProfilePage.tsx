@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useTeamDirectory } from '../../hooks/useTeamDirectory'
 import { unlockAchievement } from '../../lib/achievements'
 import { syncUserFromCloud, useCloudSyncStatus } from '../../lib/cloudSync'
+import { useLeague } from '../../lib/league'
 import { useUserPrefs } from '../../lib/userPrefs'
 import AchievementsPanel from './AchievementsPanel'
 import { friendlyAuthError, useAuth, userDisplayLabel, userInitials, type AuthUser } from './authContext'
@@ -18,6 +19,7 @@ function providerLabel(ids: string[]): string {
 }
 
 function ProfileEditor({ user }: { user: AuthUser }) {
+  const { isCfb } = useLeague()
   const { updateDisplayName, signOut } = useAuth()
   const { prefs, setFavoriteTeam, setShowCityStickers, setMatchTeamAccent } = useUserPrefs(user.uid)
   const { state: syncState } = useCloudSyncStatus()
@@ -113,7 +115,7 @@ function ProfileEditor({ user }: { user: AuthUser }) {
 
       <section className="card prof-sec" id="achievements">
         <h2>🏆 Achievements &amp; Trophy Case</h2>
-        <p className="prof-desc">Unlock achievements across NFL Games, Build a Player, Pick’em, and Bracket — saved directly to your account.</p>
+        <p className="prof-desc">Unlock achievements across {isCfb ? 'CFB' : 'NFL'} Games, Build a {isCfb ? 'CFB Star' : 'Player'}, Pick’em, and Bracket — saved directly to your account.</p>
         <AchievementsPanel />
       </section>
 
@@ -141,8 +143,8 @@ function ProfileEditor({ user }: { user: AuthUser }) {
         <div className="pref-toggle-list">
           <div className="pref-toggle-row">
             <div>
-              <b>City sticker backgrounds</b>
-              <p className="prof-desc pref-inline-desc">Show custom city stickers around Player &amp; Team profile pages.</p>
+              <b>City &amp; campus sticker backgrounds</b>
+              <p className="prof-desc pref-inline-desc">Show custom city &amp; college-town stickers around Player &amp; Team profile pages.</p>
             </div>
             <button
               type="button"
@@ -204,12 +206,12 @@ function ProfileEditor({ user }: { user: AuthUser }) {
           className="prof-search"
           value={teamQuery}
           onChange={(e) => setTeamQuery(e.target.value)}
-          placeholder="Filter NFL teams…"
-          aria-label="Filter NFL teams"
+          placeholder={isCfb ? 'Filter CFB schools…' : 'Filter NFL teams…'}
+          aria-label={isCfb ? 'Filter CFB schools' : 'Filter NFL teams'}
         />
 
         {dir.size === 0 ? (
-          <p className="hint">Loading NFL teams…</p>
+          <p className="hint">Loading {isCfb ? 'CFB schools' : 'NFL teams'}…</p>
         ) : (
           <div className="team-picker">
             {teams.map((t) => {
@@ -242,6 +244,7 @@ function ProfileEditor({ user }: { user: AuthUser }) {
 }
 
 export default function ProfilePage() {
+  const { isCfb } = useLeague()
   const { user, loading, openAuth } = useAuth()
 
   if (loading) {
@@ -259,7 +262,7 @@ export default function ProfilePage() {
         <Link to="/" className="back">‹ Scores</Link>
         <div className="card prof-empty">
           <h1>Profile &amp; Settings</h1>
-          <p>Sign in to customize your display name, pick your favorite NFL team, and save your achievements.</p>
+          <p>Sign in to customize your display name, pick your favorite {isCfb ? 'CFB school' : 'NFL team'}, and save your achievements.</p>
           <div className="prof-empty-actions">
             <button type="button" className="auth-submit" onClick={() => openAuth('signin')}>
               Sign in
