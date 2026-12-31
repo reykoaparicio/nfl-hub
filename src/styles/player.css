@@ -212,6 +212,24 @@
 .bio-team:hover b {
   color: var(--accent);
 }
+.career-team {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  color: var(--text);
+  transition: color .14s;
+}
+.career-team img {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  flex: none;
+  display: block;
+}
+.career-team:hover {
+  color: var(--accent);
+}
 
 @media (max-width: 1240px) {
   .page-sticker.tier-inner {

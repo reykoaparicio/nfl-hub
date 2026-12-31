@@ -64,7 +64,9 @@ export default function PlayerPage() {
                 </QueryState>
               )}
               {tab === 'career' && (
-                <QueryState query={stats} what="career stats" variant="table">{(c) => <CareerTab categories={c} />}</QueryState>
+                <QueryState query={stats} what="career stats" variant="table">
+                  {(c) => <CareerTab categories={c} position={p.position} />}
+                </QueryState>
               )}
             </>
           )}
