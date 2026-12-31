@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { LeaderCategory, LeaderEntry } from '../../api'
 import type { TeamInfo } from '../../hooks/useTeamDirectory'
@@ -12,6 +12,137 @@ interface Candidate {
   score: number
   index: number
   stats: { label: string; value: string; rank: number }[]
+  voteLine?: string
+}
+
+interface HeismanBallotEntry {
+  id: string
+  name: string
+  jersey: string
+  position: string
+  teamId: string
+  teamAbbr: string
+  teamName: string
+  teamColor: string
+  points: number
+  firstPlaceVotes: number
+  stats: { label: string; value: string }[]
+}
+
+/** Official 92nd Heisman Trophy voting results (awarded Dec 12, 2026 in New York City). */
+const HEISMAN_2026_BALLOT: HeismanBallotEntry[] = [
+  {
+    id: '5079720',
+    name: 'Jeremiah Smith',
+    jersey: '4',
+    position: 'WR',
+    teamId: '194',
+    teamAbbr: 'OSU',
+    teamName: 'Ohio State Buckeyes',
+    teamColor: '#ba0c2f',
+    points: 2341,
+    firstPlaceVotes: 618,
+    stats: [
+      { label: 'REC YDS', value: '1,572' },
+      { label: 'REC TD', value: '20' },
+      { label: 'REC', value: '94' },
+    ],
+  },
+  {
+    id: '5105849',
+    name: 'Devon Dampier',
+    jersey: '4',
+    position: 'QB',
+    teamId: '254',
+    teamAbbr: 'UTAH',
+    teamName: 'Utah Utes',
+    teamColor: '#be0000',
+    points: 1844,
+    firstPlaceVotes: 253,
+    stats: [
+      { label: 'PASS YDS', value: '3,500' },
+      { label: 'PASS TD', value: '35' },
+    ],
+  },
+  {
+    id: '4920227',
+    name: 'Gio Lopez',
+    jersey: '3',
+    position: 'QB',
+    teamId: '154',
+    teamAbbr: 'WAKE',
+    teamName: 'Wake Forest Demon Deacons',
+    teamColor: '#c8a951',
+    points: 623,
+    firstPlaceVotes: 23,
+    stats: [
+      { label: 'PASS YDS', value: '3,123' },
+      { label: 'PASS TD', value: '25' },
+    ],
+  },
+  {
+    id: '5121169',
+    name: 'Darian Mensah',
+    jersey: '10',
+    position: 'QB',
+    teamId: '2390',
+    teamAbbr: 'MIA',
+    teamName: 'Miami Hurricanes',
+    teamColor: '#f47423',
+    points: 286,
+    firstPlaceVotes: 10,
+    stats: [
+      { label: 'PASS YDS', value: '4,585' },
+      { label: 'PASS TD', value: '39' },
+    ],
+  },
+  {
+    id: '4685578',
+    name: 'Gunner Stockton',
+    jersey: '14',
+    position: 'QB',
+    teamId: '61',
+    teamAbbr: 'UGA',
+    teamName: 'Georgia Bulldogs',
+    teamColor: '#ba0c2f',
+    points: 207,
+    firstPlaceVotes: 17,
+    stats: [
+      { label: 'PASS YDS', value: '2,878' },
+      { label: 'PASS TD', value: '27' },
+    ],
+  },
+]
+
+function buildHeismanCandidates(dir: Map<string, TeamInfo>): Candidate[] {
+  const maxPts = HEISMAN_2026_BALLOT[0]?.points ?? 1
+  return HEISMAN_2026_BALLOT.map((h, idx) => {
+    const teamInfo = dir.get(h.teamId)
+    const team = teamInfo?.team ?? {
+      id: h.teamId,
+      abbr: h.teamAbbr,
+      name: h.teamName,
+      logo: `https://a.espncdn.com/i/teamlogos/ncaa/500/${h.teamId}.png`,
+      color: h.teamColor,
+    }
+    return {
+      player: {
+        id: h.id,
+        name: h.name,
+        jersey: h.jersey,
+        position: h.position,
+        headshot: `https://a.espncdn.com/i/headshots/college-football/players/full/${h.id}.png`,
+        displayValue: `${h.points.toLocaleString()} pts`,
+        value: h.points,
+        team,
+      },
+      teamInfo,
+      score: h.points,
+      index: Math.max(8, Math.round((h.points / maxPts) * 100)),
+      stats: h.stats.map((st, sIdx) => ({ ...st, rank: sIdx + 1 })),
+      voteLine: `${h.points.toLocaleString()} pts · ${h.firstPlaceVotes} 1st-pl${idx === 0 ? ' (96.4% ballots)' : ''}`,
+    }
+  })
 }
 
 const STAT_SHORT: Record<string, string> = {
@@ -113,9 +244,19 @@ export default function MvpRace({
   onCompare: (idA: string, idB: string, title?: string) => void
 }) {
   const { isCfb } = useLeague()
-  const race = useMemo(() => computeMvpRace(categories, dir), [categories, dir])
+  const [cfbMode, setCfbMode] = useState<'heisman' | 'index'>('heisman')
+  const liveRace = useMemo(() => computeMvpRace(categories, dir), [categories, dir])
+  const heismanRace = useMemo(() => buildHeismanCandidates(dir), [dir])
+
+  const showHeismanOfficial = isCfb && cfbMode === 'heisman'
+  const race = showHeismanOfficial ? heismanRace : liveRace
   if (race.length === 0) return null
-  const awardName = isCfb ? 'Heisman Race' : 'MVP Race'
+
+  const awardName = showHeismanOfficial
+    ? '2026 Heisman Trophy'
+    : isCfb
+      ? 'Live CFB Stat Index'
+      : 'MVP Race'
 
   const leader = race[0]
   const runnerUp = race[1]
@@ -136,12 +277,34 @@ export default function MvpRace({
           <TrophyBadge color={leadColor} />
           <div>
             <span className="verdict-eyebrow" style={{ color: leadColor }}>
-              {isCfb ? 'Live Heisman Tracker' : 'Live Award Tracker'}
+              {showHeismanOfficial
+                ? 'Official Results · Awarded Dec 12, 2026'
+                : isCfb
+                  ? 'Live Postseason Stat Model'
+                  : 'Live Award Tracker'}
             </span>
             <h2>{awardName}</h2>
           </div>
         </div>
         <div className="mvp-head-actions">
+          {isCfb && (
+            <div className="seg" role="group" aria-label="Switch CFB award view">
+              <button
+                type="button"
+                className={cfbMode === 'heisman' ? 'on' : ''}
+                onClick={() => setCfbMode('heisman')}
+              >
+                2026 Heisman
+              </button>
+              <button
+                type="button"
+                className={cfbMode === 'index' ? 'on' : ''}
+                onClick={() => setCfbMode('index')}
+              >
+                Live Stat Index
+              </button>
+            </div>
+          )}
           {runnerUp && (
             <button
               type="button"
@@ -155,7 +318,7 @@ export default function MvpRace({
       </div>
 
       <div className="mvp-layout">
-        {/* #1 Frontrunner Hero */}
+        {/* #1 Frontrunner / Winner Hero */}
         <div
           className="mvp-frontrunner"
           style={{
@@ -168,14 +331,20 @@ export default function MvpRace({
           )}
           <div className="mvp-fr-top">
             <span className="mvp-fr-pill" style={{ background: leadColor, color: '#07140e' }}>
-              {isCfb ? '#1 HEISMAN FRONTRUNNER' : '#1 FRONTRUNNER'}
+              {showHeismanOfficial
+                ? '🏆 2026 HEISMAN WINNER'
+                : isCfb
+                  ? '#1 LIVE STAT INDEX'
+                  : '#1 FRONTRUNNER'}
             </span>
-            {leadRow && (
+            {showHeismanOfficial && leader.voteLine ? (
+              <span className="mvp-rec-pill num">{leader.voteLine}</span>
+            ) : leadRow ? (
               <span className="mvp-rec-pill">
                 {leadRow.wins}-{leadRow.losses}{leadRow.ties ? `-${leadRow.ties}` : ''}
                 {leadRow.seed ? ` · #${leadRow.seed} ${leader.teamInfo?.conf}` : ''}
               </span>
-            )}
+            ) : null}
           </div>
 
           <div className="mvp-fr-body">
@@ -188,7 +357,7 @@ export default function MvpRace({
                 }}
               >
                 {leader.player.headshot ? (
-                  <img src={leader.player.headshot} alt={leader.player.name} />
+                  <img src={leader.player.headshot} alt={leader.player.name} referrerPolicy="no-referrer" />
                 ) : (
                   <span>{leader.player.jersey || leader.player.name.slice(0, 2)}</span>
                 )}
@@ -220,7 +389,7 @@ export default function MvpRace({
           </div>
         </div>
 
-        {/* #2 - #5 Contenders */}
+        {/* #2 - #5 Finalists / Contenders */}
         <div className="mvp-contenders">
           {contenders.map((c, i) => {
             const col = readableColor(c.player.team.color)
@@ -235,7 +404,11 @@ export default function MvpRace({
                       <b>{c.player.name}</b>
                       <small>
                         {c.player.team.abbr}
-                        {row && ` · ${row.wins}-${row.losses}`}
+                        {showHeismanOfficial && c.voteLine
+                          ? ` · ${c.voteLine}`
+                          : row
+                            ? ` · ${row.wins}-${row.losses}`
+                            : ''}
                       </small>
                     </div>
                     <div className="mvp-row-stats">
@@ -263,9 +436,11 @@ export default function MvpRace({
       </div>
 
       <p className="mvp-footnote">
-        {isCfb
-          ? 'Ranked live from FBS offensive production weighted by team win percentage and conference standing.'
-          : 'Ranked live from offensive stat production across NFL leaderboards weighted by team win percentage and playoff seed.'}
+        {showHeismanOfficial
+          ? 'Official 92nd Heisman Trophy voting results announced Dec 12, 2026 (prior to bowl games & CFP Playoffs). Switch to Live Stat Index to view the ongoing postseason statistical formula.'
+          : isCfb
+            ? 'Live Stat Index: ranked purely from current FBS offensive stat production weighted by team win percentage (includes CFP & bowl games).'
+            : 'Ranked live from offensive stat production across NFL leaderboards weighted by team win percentage and playoff seed.'}
       </p>
     </section>
   )

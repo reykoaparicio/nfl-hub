@@ -1504,7 +1504,8 @@
 }
 .mvp-title-row { display: flex; align-items: center; gap: 10px; }
 .mvp-title-row h2 { margin: 0; font-size: 1.35rem; letter-spacing: -.02em; }
-.mvp-head-actions { display: flex; gap: 8px; }
+.mvp-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mvp-head-actions .seg { margin-left: 0; }
 
 .mvp-layout {
   display: grid;
