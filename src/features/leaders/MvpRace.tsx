@@ -4,7 +4,7 @@ import type { LeaderCategory, LeaderEntry } from '../../api'
 import type { TeamInfo } from '../../hooks/useTeamDirectory'
 import { readableColor } from '../../lib/color'
 import { useLeague } from '../../lib/league'
-import { syncRankSnapshot } from '../../lib/rankHistory'
+import { makeRankDelta, syncRankSnapshot, type RankDelta } from '../../lib/rankHistory'
 import Avatar from '../game/Avatar'
 
 interface Candidate {
@@ -27,6 +27,8 @@ interface HeismanBallotEntry {
   teamColor: string
   points: number
   firstPlaceVotes: number
+  /** Pre-Championship Weekend rank (Dec 5, 2026) — unchanged #1 shows no arrow. */
+  prevRank: number
   stats: { label: string; value: string }[]
 }
 
@@ -43,6 +45,7 @@ const HEISMAN_2026_BALLOT: HeismanBallotEntry[] = [
     teamColor: '#ba0c2f',
     points: 2341,
     firstPlaceVotes: 618,
+    prevRank: 1,
     stats: [
       { label: 'REC YDS', value: '1,572' },
       { label: 'REC TD', value: '20' },
@@ -60,6 +63,7 @@ const HEISMAN_2026_BALLOT: HeismanBallotEntry[] = [
     teamColor: '#be0000',
     points: 1844,
     firstPlaceVotes: 253,
+    prevRank: 3,
     stats: [
       { label: 'PASS YDS', value: '3,500' },
       { label: 'PASS TD', value: '35' },
@@ -76,6 +80,7 @@ const HEISMAN_2026_BALLOT: HeismanBallotEntry[] = [
     teamColor: '#c8a951',
     points: 623,
     firstPlaceVotes: 23,
+    prevRank: 5,
     stats: [
       { label: 'PASS YDS', value: '3,123' },
       { label: 'PASS TD', value: '25' },
@@ -92,6 +97,7 @@ const HEISMAN_2026_BALLOT: HeismanBallotEntry[] = [
     teamColor: '#f47423',
     points: 286,
     firstPlaceVotes: 10,
+    prevRank: 2,
     stats: [
       { label: 'PASS YDS', value: '4,585' },
       { label: 'PASS TD', value: '39' },
@@ -108,6 +114,7 @@ const HEISMAN_2026_BALLOT: HeismanBallotEntry[] = [
     teamColor: '#ba0c2f',
     points: 207,
     firstPlaceVotes: 17,
+    prevRank: 4,
     stats: [
       { label: 'PASS YDS', value: '2,878' },
       { label: 'PASS TD', value: '27' },
@@ -252,11 +259,19 @@ export default function MvpRace({
     () => syncRankSnapshot(`${league}:mvp-race`, liveRace.map((c) => c.player.id)),
     [league, liveRace],
   )
+  const heismanDeltas = useMemo(() => {
+    const m = new Map<string, RankDelta>()
+    HEISMAN_2026_BALLOT.forEach((h, idx) => {
+      const d = makeRankDelta(h.prevRank, idx + 1, 'pre-champ wk')
+      if (d) m.set(h.id, d)
+    })
+    return m
+  }, [])
 
   const showHeismanOfficial = isCfb && cfbMode === 'heisman'
   const race = showHeismanOfficial ? heismanRace : liveRace
   if (race.length === 0) return null
-  const activeDeltas = showHeismanOfficial ? null : liveDeltas
+  const activeDeltas = showHeismanOfficial ? heismanDeltas : liveDeltas
 
   const awardName = showHeismanOfficial
     ? '2026 Heisman Trophy'

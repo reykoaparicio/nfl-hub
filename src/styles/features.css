@@ -1277,8 +1277,8 @@
   min-width: 26px;
   text-align: center;
 }
-.ldr-delta.delta-up { background: #123d2b; color: #2ee59d; }
-.ldr-delta.delta-dn { background: #3b191c; color: #ff8a8c; }
+.ldr-delta.delta-up { background: #103b28; color: #2ee59d; border: 1px solid #2ee59d55; }
+.ldr-delta.delta-dn { background: #3f161b; color: #ff6b6d; border: 1px solid #ff6b6d55; }
 .ldr-delta.delta-flat { background: #20242c; color: var(--mute); }
 
 .ldr-expand-btn {
