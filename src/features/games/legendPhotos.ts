@@ -4,7 +4,7 @@
  * results in memory + sessionStorage for instant reuse.
  */
 
-const CACHE_KEY = 'nflhub:legend-photos:v4'
+const CACHE_KEY = 'nflhub:legend-photos:v5'
 const memCache = new Map<string, string | null>()
 let loadedStorage = false
 

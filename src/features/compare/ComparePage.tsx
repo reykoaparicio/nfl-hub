@@ -309,6 +309,7 @@ function PlayerPickerCard({
   const [query, setQuery] = useState('')
   const [scope, setScope] = useState<PickerScope>('all')
   const [posFilter, setPosFilter] = useState<LegendPosFilter>('ALL')
+  const [legendPhotos, setLegendPhotos] = useState<Record<string, string>>({})
   const debounced = useDebounced(query.trim(), 200)
   const searchQ = useQuery({
     queryKey: ['search-players', league, debounced],
@@ -343,6 +344,39 @@ function PlayerPickerCard({
     () => (scope === 'legends' ? [] : (searchQ.data ?? []).filter((hit) => hit.id !== otherId).slice(0, 6)),
     [scope, searchQ.data, otherId],
   )
+
+  const visibleLegends = useMemo(
+    () => (scope === 'active' ? [] : scope === 'legends' ? matchingLegends : matchingLegends.slice(0, 10)),
+    [scope, matchingLegends],
+  )
+
+  const missingLegendKey = useMemo(
+    () =>
+      visibleLegends
+        .slice(0, 12)
+        .filter((l) => !(cleanPhotoName(l.name) in legendPhotos))
+        .map((l) => `${cleanPhotoName(l.name)}|${l.position}`)
+        .join(';;'),
+    [visibleLegends, legendPhotos],
+  )
+
+  useEffect(() => {
+    if (!missingLegendKey) return
+    let cancelled = false
+    const targets = missingLegendKey.split(';;').map((pair) => {
+      const [name, pos] = pair.split('|')
+      return { name, pos }
+    })
+    void fetchLegendPhotos(targets).then((map) => {
+      if (cancelled) return
+      setLegendPhotos((cur) => {
+        const next = { ...cur }
+        for (const t of targets) next[t.name] = map.get(t.name) ?? ''
+        return next
+      })
+    })
+    return () => { cancelled = true }
+  }, [missingLegendKey])
 
   const showBrowseList = scope === 'legends' || debounced.length >= 2
 
@@ -423,14 +457,20 @@ function PlayerPickerCard({
         </div>
       ) : (
         <div className={`cmp-hits ${scope === 'legends' ? 'cmp-hits-tall' : ''}`}>
-          {scope !== 'active' &&
-            (scope === 'legends' ? matchingLegends : matchingLegends.slice(0, 10)).map((leg) => (
+          {visibleLegends.map((leg) => {
+            const img = legendPhotos[cleanPhotoName(leg.name)]
+            return (
               <button key={leg.id} type="button" className="hit cmp-hit-leg" onClick={() => onSelect(leg.id)}>
-                <span className="hit-badge cmp-leg-badge">{leg.position}</span>
+                {img ? (
+                  <img src={img} alt="" width={28} height={28} className="cmp-hit-img" referrerPolicy="no-referrer" />
+                ) : (
+                  <span className="hit-badge cmp-leg-badge">{leg.position}</span>
+                )}
                 <b>{leg.name}</b>
                 <small>{[leg.teamAbbr, leg.eraLabel].filter(Boolean).join(' · ')}</small>
               </button>
-            ))}
+            )
+          })}
 
           {scope !== 'legends' && searchQ.isFetching && liveHits.length === 0 && (
             <p className="hint">Searching active players…</p>
