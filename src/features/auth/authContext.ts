@@ -63,7 +63,7 @@ export function userDisplayLabel(user: AuthUser): string {
   if (user.displayName?.trim()) return user.displayName.trim()
   if (user.email) return user.email.split('@')[0]
   if (user.phoneNumber) return user.phoneNumber
-  return 'NFLHub Fan'
+  return 'SnapCast Fan'
 }
 
 export function userInitials(user: AuthUser): string {
@@ -77,7 +77,7 @@ export function userInitials(user: AuthUser): string {
     const digits = user.phoneNumber.replace(/\D/g, '')
     if (digits.length >= 2) return digits.slice(-2)
   }
-  return 'NH'
+  return 'SC'
 }
 
 export function normalizePhoneNumber(raw: string): string {

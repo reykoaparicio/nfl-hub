@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLeague } from '../../lib/league'
 import { friendlyAuthError, useAuth } from './authContext'
 
 function GoogleIcon() {
@@ -39,7 +38,6 @@ export default function AuthModal() {
 }
 
 function AuthModalDialog() {
-  const { isCfb } = useLeague()
   const {
     modalMode,
     isConfigured,
@@ -150,7 +148,7 @@ function AuthModalDialog() {
       >
         <div className="auth-head">
           <div>
-            <div className="brand auth-brand">{isCfb ? 'CFB' : 'NFL'}<span>Hub</span></div>
+            <div className="brand auth-brand">Snap<span>Cast</span></div>
             <h2 id="auth-modal-title">{title}</h2>
           </div>
           <button type="button" className="auth-close" onClick={closeAuth} aria-label="Close sign-in dialog">×</button>

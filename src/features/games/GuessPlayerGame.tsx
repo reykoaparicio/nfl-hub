@@ -358,8 +358,8 @@ export default function GuessPlayerGame() {
       .reverse()
       .map((g) => `${emojiFor(g.teamMatch)}${emojiFor(g.divMatch)}${emojiFor(g.posMatch)}${emojiFor(g.ageMatch)}${emojiFor(g.numMatch)}`)
     const header = mode === 'daily'
-      ? `${isCfb ? 'CFBHub' : 'NFLHub'} Guess the Player (${DIFFICULTY_LABEL[activeDiff]}) · ${today}`
-      : `${isCfb ? 'CFBHub' : 'NFLHub'} Guess the Player (${DIFFICULTY_LABEL[activeDiff]})`
+      ? `SnapCast Guess the ${isCfb ? 'CFB ' : ''}Player (${DIFFICULTY_LABEL[activeDiff]}) · ${today}`
+      : `SnapCast Guess the ${isCfb ? 'CFB ' : ''}Player (${DIFFICULTY_LABEL[activeDiff]})`
     const score = won ? `${guesses.length}/${maxGuesses}` : `X/${maxGuesses}`
     const ok = await copyShareText(`${header}\n${score}\n${lines.join('\n')}`)
     if (ok) {

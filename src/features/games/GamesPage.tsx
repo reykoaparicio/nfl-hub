@@ -458,12 +458,12 @@ export default function GamesPage() {
             className="palette ach-modal"
             role="dialog"
             aria-modal="true"
-            aria-label={`${isCfb ? 'CFBHub' : 'NFLHub'} Achievements`}
+            aria-label="SnapCast Achievements"
             onMouseDown={(e) => e.stopPropagation()}
           >
             <div className="gp-head">
               <div>
-                <b>🏆 {isCfb ? 'CFBHub' : 'NFLHub'} Achievements</b>
+                <b>🏆 SnapCast Achievements</b>
                 <small>
                   {user
                     ? `Signed in · ${unlockedCount} of ${totalCount} saved to your profile`

@@ -100,11 +100,10 @@ export function exportComparePng(data: CompareExportInput) {
   ctx.font = '800 22px Inter, system-ui, sans-serif'
   ctx.fillStyle = '#eef0f3'
   ctx.textAlign = 'left'
-  const prefix = isCfb ? 'CFB' : 'NFL'
-  ctx.fillText(prefix, 60, 74)
-  const nflW = ctx.measureText(prefix).width
+  ctx.fillText('Snap', 60, 74)
+  const snapW = ctx.measureText('Snap').width
   ctx.fillStyle = brandAccent
-  ctx.fillText('Hub', 60 + nflW, 74)
+  ctx.fillText('Cast', 60 + snapW, 74)
 
   // Metadata stamp top-right (e.g. Week 16 · Dec 2026)
   drawStampPill(ctx, W - 56, 52, formatExportStamp(data.stamp))
@@ -207,7 +206,7 @@ export function exportComparePng(data: CompareExportInput) {
   }
 
   const slug = `${data.nameA}-vs-${data.nameB}`.toLowerCase().replace(/[^a-z0-9]+/g, '-')
-  triggerDownload(canvas, `${isCfb ? 'cfbhub' : 'nflhub'}-${slug}.png`)
+  triggerDownload(canvas, `snapcast-${slug}.png`)
 }
 
 export function exportBracketPng(
@@ -237,9 +236,9 @@ export function exportBracketPng(
   ctx.font = '800 24px Inter, system-ui, sans-serif'
   ctx.fillStyle = '#eef0f3'
   ctx.textAlign = 'left'
-  ctx.fillText('NFL', 48, 56)
+  ctx.fillText('Snap', 48, 56)
   ctx.fillStyle = '#2ee59d'
-  ctx.fillText('Hub', 48 + ctx.measureText('NFL').width, 56)
+  ctx.fillText('Cast', 48 + ctx.measureText('Snap').width, 56)
 
   // Metadata stamp top-right (e.g. Week 16 · Dec 2026)
   drawStampPill(ctx, W - 48, 34, formatExportStamp(weekLabel))
@@ -320,7 +319,7 @@ export function exportBracketPng(
   const vsLine = `${afc.champion?.team.abbr ?? 'AFC'} vs ${nfc.champion?.team.abbr ?? 'NFC'}`
   ctx.fillText(vsLine, W / 2, 642)
 
-  triggerDownload(canvas, 'nflhub-playoff-bracket.png')
+  triggerDownload(canvas, 'snapcast-playoff-bracket.png')
 }
 
 export interface SeasonSlabExportInput {
@@ -581,8 +580,8 @@ export function exportSeasonSlabPng(d: SeasonSlabExportInput) {
   ctx.textAlign = 'center'
   ctx.font = '800 16px Inter, system-ui, sans-serif'
   ctx.fillStyle = '#8b919b'
-  ctx.fillText(isCfb ? 'CFBHub · Build a CFB Star Certified Collector Slab' : 'NFLHub · Build a Player Certified Collector Slab', W / 2, H - 64)
+  ctx.fillText(isCfb ? 'SnapCast · Build a CFB Star Certified Collector Slab' : 'SnapCast · Build a Player Certified Collector Slab', W / 2, H - 64)
 
   const slug = d.playerName.toLowerCase().replace(/[^a-z0-9]+/g, '-')
-  triggerDownload(canvas, `${isCfb ? 'cfbhub' : 'nflhub'}-slab-${slug}.png`)
+  triggerDownload(canvas, `snapcast-slab-${slug}.png`)
 }

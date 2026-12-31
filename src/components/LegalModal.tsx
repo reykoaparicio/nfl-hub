@@ -7,7 +7,7 @@ const DOCS: Record<LegalDocId, { title: string; updated: string; paragraphs: str
     title: 'Terms of use',
     updated: 'Effective 2026',
     paragraphs: [
-      'NFLHub / CFBHub is an independent, non-commercial football scores, standings, stats, and mini-games companion site. It is not affiliated with, endorsed by, or sponsored by the NFL, NCAA, CFP, ESPN, or any individual franchise or university.',
+      'SnapCast is an independent, non-commercial football scores, standings, stats, and mini-games companion site. It is not affiliated with, endorsed by, or sponsored by the NFL, NCAA, CFP, ESPN, or any individual franchise or university.',
       'All team names, logos, schedules, and player statistics remain the property of their respective owners and are displayed strictly for informational and entertainment purposes.',
       'Automated scraping, crawling, indexing, or systematic bulk extraction of pages or feeds from this site is not permitted.',
     ],
@@ -16,7 +16,7 @@ const DOCS: Record<LegalDocId, { title: string; updated: string; paragraphs: str
     title: 'Cookie policy',
     updated: 'Effective 2026',
     paragraphs: [
-      'NFLHub / CFBHub uses browser localStorage and sessionStorage solely for essential functionality: remembering your selected league (NFL or CFB), followed teams, Pick’em selections, Playoff Bracket picks, daily game streaks, and cached player portraits.',
+      'SnapCast uses browser localStorage and sessionStorage solely for essential functionality: remembering your selected league (NFL or CFB), followed teams, Pick’em selections, Playoff Bracket picks, daily game streaks, and cached player portraits.',
       'If you sign in via Google, GitHub, Facebook, or email, Firebase Authentication sets strictly necessary session storage to keep you signed in and sync your saved profile data.',
       'We do not run third-party advertising trackers or sell browsing data.',
     ],

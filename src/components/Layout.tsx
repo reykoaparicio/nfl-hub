@@ -158,8 +158,8 @@ export default function Layout() {
     <div className="app">
       <header className="topbar">
         <div className="brand-cluster">
-          <Link to="/" className="brand" aria-label={isCfb ? 'CFBHub Home' : 'NFLHub Home'}>
-            {isCfb ? 'CFB' : 'NFL'}<span>Hub</span>
+          <Link to="/" className="brand" aria-label="SnapCast Home">
+            Snap<span>Cast</span>
           </Link>
           <div className="league-switch" role="group" aria-label="Select football league">
             <button
@@ -212,7 +212,7 @@ export default function Layout() {
       </main>
       <footer className="app-footer">
         <div className="af-left">
-          <div className="af-copy">© Copyright {CURRENT_YEAR} {isCfb ? 'CFBHub' : 'NFLHub'}</div>
+          <div className="af-copy">© Copyright {CURRENT_YEAR} SnapCast</div>
           <div className="af-sub">
             <button type="button" className="af-link" onClick={() => setShowHelp(true)}>
               Shortcuts <kbd>?</kbd>

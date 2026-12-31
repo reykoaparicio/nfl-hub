@@ -1,7 +1,7 @@
 {
-  "name": "NFLHub — Live NFL Scores, Stats & Games",
-  "short_name": "NFLHub",
-  "description": "Live NFL scores, standings, MVP race, playoff bracket simulator, head-to-head comparisons, and daily football games.",
+  "name": "SnapCast — Live NFL & CFB Scores, Stats & Games",
+  "short_name": "SnapCast",
+  "description": "Live NFL and College Football scores, standings, rankings, MVP & Heisman race, playoff bracket simulator, head-to-head comparisons, and daily football games.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
